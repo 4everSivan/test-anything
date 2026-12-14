@@ -92,7 +92,7 @@
     "C006": {
       "title": "修复用例追溯与报告证据漏检并完善风险场景设计",
       "version": "v0.1.0",
-      "status": "verified",
+      "status": "closed",
       "branch": "codex/fix/C006-test-evidence",
       "file": "docs/devel/change/C006.json"
     }
