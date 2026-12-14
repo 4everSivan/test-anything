@@ -76,7 +76,7 @@ class TestModuleScopedCreate(unittest.TestCase):
         self.assertIn("`deprecated` 用例保留在 `cases/` 规格中但不生成代码", design01)
         design02 = read("docs/devel/design/02-测试用例生成流水线.md")
         self.assertNotIn("待 T04 交付", design02)
-        self.assertIn("[T04](../task/T04.json) | 能力交付 | 增量 create 与缺口补测落地", design02)
+        self.assertIn("[T04](../../archive/v0.1.0/task/T04.json) | 能力交付 | 增量 create 与缺口补测落地", design02)
         scanning = read("references/doc-scanning.md")
         self.assertIn("### 4.1 Coverage gaps on incremental create (`COV-GAP`)", scanning)
         for phrase in ("来源: coverage(<run_id>)", "Only FP-backed gaps become tests",
@@ -251,10 +251,10 @@ class TestScopeSemantics(unittest.TestCase):
     def test_overview_route_and_evolution_follow_delivery_order(self):
         overview = read("docs/devel/design/00-系统总体设计.md")
         self.assertIn("`$test-anything create --module <module>`", overview)
-        self.assertIn("| [T04](../task/T04.json) |", overview)
+        self.assertIn("| [T04](../../archive/v0.1.0/task/T04.json) |", overview)
         table = overview.split("### 4.4 规则演进", 1)[1]
-        self.assertLess(table.index("| [T02](../task/T02.json) |"),
-                        table.index("| [C003](../change/C003.json) |"))
+        self.assertLess(table.index("| [T02](../../archive/v0.1.0/task/T02.json) |"),
+                        table.index("| [C003](../../archive/v0.1.0/change/C003.json) |"))
         for rel in ("docs/devel/design/01-目录结构与状态管理.md",
                     "docs/devel/design/02-测试用例生成流水线.md"):
             self.assertNotIn("待后续 T 卡实现", read(rel), rel)

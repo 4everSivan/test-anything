@@ -99,7 +99,7 @@
     "design_pinned": true,
     "changelog": true,
     "commit": "ed3f8faaea523685f8f135840105ea267ee37765",
-    "tag": ""
+    "tag": "v0.1.0"
   },
   "gate": {
     "tool": "adflow-verify",

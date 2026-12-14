@@ -5,96 +5,24 @@
   "topics": {
     "TestAnythingOverview": {
       "design_doc": "docs/devel/design/00-系统总体设计.md",
-      "cards": [
-        "C001"
-      ],
-      "changes": [
-        "C003",
-        "C005"
-      ]
+      "changes": []
     },
     "TestLayoutAndState": {
       "design_doc": "docs/devel/design/01-目录结构与状态管理.md",
-      "cards": [
-        "C001",
-        "C002"
-      ],
-      "changes": [
-        "C005",
-        "C006"
-      ]
+      "changes": []
     },
     "TestCaseGeneration": {
       "design_doc": "docs/devel/design/02-测试用例生成流水线.md",
-      "cards": [
-        "C001"
-      ],
-      "changes": [
-        "C005",
-        "C006"
-      ]
+      "changes": []
     },
     "TestExecutionAndReport": {
       "design_doc": "docs/devel/design/03-测试执行与报告引擎.md",
-      "cards": [
-        "C001",
-        "C002"
-      ],
-      "changes": [
-        "C005",
-        "C006"
-      ]
+      "changes": []
     },
     "ArtifactVerification": {
       "design_doc": "docs/devel/design/04-产物校验与样例回归.md",
-      "changes": [
-        "C004",
-        "C006"
-      ]
+      "changes": []
     }
   },
-  "cards": {
-    "C001": {
-      "title": "修复 create 中断不可续跑、存量 tests/ 未确认即迁移与运行异常误报通过",
-      "version": "v0.1.0",
-      "status": "closed",
-      "branch": "fix/C001-create-run-safety",
-      "file": "docs/devel/change/C001.json"
-    },
-    "C002": {
-      "title": "测试报告仅保留最近一次运行结果，停止生成按批次堆积的历史报告",
-      "version": "v0.1.0",
-      "status": "closed",
-      "branch": "fix/C002-latest-only-reports",
-      "file": "docs/devel/change/C002.json"
-    },
-    "C003": {
-      "title": "修正 00 设计文档中的“尚未落地”表述",
-      "version": "v0.1.0",
-      "status": "closed",
-      "branch": "fix/C003-overview-status-wording",
-      "file": "docs/devel/change/C003.json"
-    },
-    "C004": {
-      "title": "CI 浅克隆使已收口卡的 sync.commit 祖先校验失败",
-      "version": "v0.1.0",
-      "status": "closed",
-      "branch": "fix/C004-ci-full-history",
-      "file": "docs/devel/change/C004.json"
-    },
-    "C005": {
-      "title": "补齐 module_scope 语义与 COV-GAP 约束并修正 T04 遗留文档冲突",
-      "version": "v0.1.0",
-      "status": "closed",
-      "branch": "fix/C005-module-scope-covgap-docs",
-      "file": "docs/devel/change/C005.json"
-    },
-    "C006": {
-      "title": "修复用例追溯与报告证据漏检并完善风险场景设计",
-      "version": "v0.1.0",
-      "status": "closed",
-      "branch": "codex/fix/C006-test-evidence",
-      "file": "docs/devel/change/C006.json"
-    }
-  }
+  "cards": {}
 }

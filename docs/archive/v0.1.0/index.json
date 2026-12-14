@@ -1,0 +1,151 @@
+{
+  "$schema": "adflow-archive-batch-v1",
+  "release": "v0.1.0",
+  "archived_at": "2026-12-14",
+  "cards": {
+    "C001": {
+      "title": "修复 create 中断不可续跑、存量 tests/ 未确认即迁移与运行异常误报通过",
+      "version": "v0.1.0",
+      "status": "closed",
+      "branch": "fix/C001-create-run-safety",
+      "file": "docs/archive/v0.1.0/change/C001.json"
+    },
+    "C002": {
+      "title": "测试报告仅保留最近一次运行结果，停止生成按批次堆积的历史报告",
+      "version": "v0.1.0",
+      "status": "closed",
+      "branch": "fix/C002-latest-only-reports",
+      "file": "docs/archive/v0.1.0/change/C002.json"
+    },
+    "C003": {
+      "title": "修正 00 设计文档中的“尚未落地”表述",
+      "version": "v0.1.0",
+      "status": "closed",
+      "branch": "fix/C003-overview-status-wording",
+      "file": "docs/archive/v0.1.0/change/C003.json"
+    },
+    "C004": {
+      "title": "CI 浅克隆使已收口卡的 sync.commit 祖先校验失败",
+      "version": "v0.1.0",
+      "status": "closed",
+      "branch": "fix/C004-ci-full-history",
+      "file": "docs/archive/v0.1.0/change/C004.json"
+    },
+    "C005": {
+      "title": "补齐 module_scope 语义与 COV-GAP 约束并修正 T04 遗留文档冲突",
+      "version": "v0.1.0",
+      "status": "closed",
+      "branch": "fix/C005-module-scope-covgap-docs",
+      "file": "docs/archive/v0.1.0/change/C005.json"
+    },
+    "C006": {
+      "title": "修复用例追溯与报告证据漏检并完善风险场景设计",
+      "version": "v0.1.0",
+      "status": "closed",
+      "branch": "codex/fix/C006-test-evidence",
+      "file": "docs/archive/v0.1.0/change/C006.json"
+    }
+  },
+  "tasks": {
+    "T01": {
+      "title": "交付 test-anything v0.1 全栈测试生成与执行技能",
+      "version": "v0.1.0",
+      "milestone": "M1-test-anything-v0.1",
+      "status": "completed",
+      "branch": "feat/T01-test-anything-v0.1",
+      "depends_on": [],
+      "file": "docs/archive/v0.1.0/task/T01.json"
+    },
+    "T02": {
+      "title": "产物校验器 ta-verify 与样例回归",
+      "version": "v0.1.0",
+      "milestone": "M1-test-anything-v0.1",
+      "status": "completed",
+      "branch": "feat/T02-ta-verify",
+      "depends_on": [],
+      "file": "docs/archive/v0.1.0/task/T02.json"
+    },
+    "T03": {
+      "title": "run 报告写入覆盖率",
+      "version": "v0.1.0",
+      "milestone": "M1-test-anything-v0.1",
+      "status": "completed",
+      "branch": "feat/T03-coverage-report",
+      "depends_on": [
+        "T02"
+      ],
+      "file": "docs/archive/v0.1.0/task/T03.json"
+    },
+    "T04": {
+      "title": "增量 create 支持 --module 与覆盖率缺口转补测",
+      "version": "v0.1.0",
+      "milestone": "M1-test-anything-v0.1",
+      "status": "completed",
+      "branch": "feat/T04-incremental-create-module",
+      "depends_on": [
+        "T03"
+      ],
+      "file": "docs/archive/v0.1.0/task/T04.json"
+    }
+  },
+  "topics": {
+    "TestAnythingOverview": {
+      "design_doc": "docs/devel/design/00-系统总体设计.md",
+      "changes": [
+        "C001",
+        "C003",
+        "C005"
+      ],
+      "tasks": [
+        "T01"
+      ]
+    },
+    "TestLayoutAndState": {
+      "design_doc": "docs/devel/design/01-目录结构与状态管理.md",
+      "changes": [
+        "C001",
+        "C002",
+        "C005",
+        "C006"
+      ],
+      "tasks": [
+        "T01"
+      ]
+    },
+    "TestCaseGeneration": {
+      "design_doc": "docs/devel/design/02-测试用例生成流水线.md",
+      "changes": [
+        "C001",
+        "C005",
+        "C006"
+      ],
+      "tasks": [
+        "T01",
+        "T04"
+      ]
+    },
+    "TestExecutionAndReport": {
+      "design_doc": "docs/devel/design/03-测试执行与报告引擎.md",
+      "changes": [
+        "C001",
+        "C002",
+        "C005",
+        "C006"
+      ],
+      "tasks": [
+        "T01",
+        "T03"
+      ]
+    },
+    "ArtifactVerification": {
+      "design_doc": "docs/devel/design/04-产物校验与样例回归.md",
+      "changes": [
+        "C004",
+        "C006"
+      ],
+      "tasks": [
+        "T02"
+      ]
+    }
+  }
+}

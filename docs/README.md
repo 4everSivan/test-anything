@@ -1,6 +1,6 @@
 # 文档中心 (docs/)
 
-> **created**: 2026-11-01 ｜ **last-change**: 2026-11-23 ｜ **status**: active
+> **created**: 2026-11-01 ｜ **last-change**: 2026-12-14 ｜ **status**: active
 
 ## 1. 简介
 
@@ -47,7 +47,7 @@ README、设计正文与指南采用小写英文元数据，日期填写真实�
 - C/T 卡的 `target.design_doc`、C 卡的 `design.doc` 及 C/T 总账的 `file`、`topics[TopicName].design_doc`、顶层 `standards` 路由 使用项目根目录相对路径；指南索引的 `guides[].file` 按现有模板相对于 `docs/guide/` 解析。
 - 设计挂接必须指向具体设计正文，包含匹配的 `<!-- @topic: TopicName -->`；任何 README 均不能作为设计正文。
 - 卡片以 `module`、`component`、`capability` 描述源码影响范围，源码变动由提交追溯。此约束不禁止设计引用、证据位置和实际执行命令中的必要路径。
-- 建卡、转状态和归档时同步对应总账，核对路径、卡号和状态；现行总账保留历史登记，编号按轨递增且跨版本不重置。
+- 建卡、转状态和归档时同步对应总账，核对路径、卡号和状态；现行总账保留活跃登记，历史登记移入[归档批次总账](archive/README.md)，编号按轨递增且跨版本不重置。
 
 ### 3.3 事实、授权与资产保护
 
