@@ -1,7 +1,7 @@
 {
   "$schema": "https://ad-flow.org/schemas/change-index.v1.json",
   "version": "1.0",
-  "updated_at": "2026-11-24",
+  "updated_at": "2026-12-14",
   "topics": {
     "TestAnythingOverview": {
       "design_doc": "docs/devel/design/00-系统总体设计.md",
@@ -20,7 +20,8 @@
         "C002"
       ],
       "changes": [
-        "C005"
+        "C005",
+        "C006"
       ]
     },
     "TestCaseGeneration": {
@@ -29,7 +30,8 @@
         "C001"
       ],
       "changes": [
-        "C005"
+        "C005",
+        "C006"
       ]
     },
     "TestExecutionAndReport": {
@@ -39,13 +41,15 @@
         "C002"
       ],
       "changes": [
-        "C005"
+        "C005",
+        "C006"
       ]
     },
     "ArtifactVerification": {
       "design_doc": "docs/devel/design/04-产物校验与样例回归.md",
       "changes": [
-        "C004"
+        "C004",
+        "C006"
       ]
     }
   },
@@ -84,6 +88,13 @@
       "status": "closed",
       "branch": "fix/C005-module-scope-covgap-docs",
       "file": "docs/devel/change/C005.json"
+    },
+    "C006": {
+      "title": "修复用例追溯与报告证据漏检并完善风险场景设计",
+      "version": "v0.1.0",
+      "status": "verified",
+      "branch": "codex/fix/C006-test-evidence",
+      "file": "docs/devel/change/C006.json"
     }
   }
 }

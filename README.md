@@ -1,8 +1,8 @@
-# test-anything: 文档驱动的全栈测试生成与执行技能
+# test-anything 文档驱动的单元测试与性能基准技能
 
-面向 AI Agent 与开发者的文档驱动测试技能：通过扫描目标工程文档中的功能点并结合源码调用契约，在项目根目录下构建标准化 `tests/` 体系，自动完成从**功能点测试草稿（`drafts`）→ 测试计划（`plans`）→ 用例规格（`cases`）→ 可执行单元测试（`unit`）与性能基准测试（`benchmark`）**的全流程生成、执行与报告归档。
+面向 AI Agent 与开发者的文档驱动测试技能：通过扫描目标工程文档中的功能点并结合源码调用契约，在项目根目录下构建标准化 `tests/` 体系，自动完成从**功能点测试草稿（`drafts`）→ 测试计划（`plans`）→ 用例规格（`cases`）→ 可执行单元测试（`unit`）与性能基准测试（`benchmark`）**的生成、执行与最新报告更新。
 
-当前设计版本：**0.1.0-draft**。架构风格参考同级技能 `knowledge-map`（证据追溯与渐进披露）与 `ad-flow`（存量安全备份与状态门禁）。
+技能包声明的版本为 **v0.1.0**。架构风格参考同级技能 `knowledge-map`（证据追溯与渐进披露）与 `ad-flow`（存量安全备份与状态门禁）。
 
 快速导航：[1. 简介与设计目标](#1-简介与设计目标) · [2. 命令体系与路由规约](#2-命令体系与路由规约) · [3. 目标工程 `tests/` 目录结构规范](#3-目标工程-tests-目录结构规范) · [4. 存量测试安全备份与融合机制](#4-存量测试安全备份与融合机制) · [5. 核心工作流设计 (`create` & `run`)](#5-核心工作流设计-create--run) · [6. 技能包仓库结构](#6-技能包仓库结构) · [7. 生成文档与测试代码内容格式规范](#7-生成文档与测试代码内容格式规范) · [8. 核心状态文件契约摘要](#8-核心状态文件契约摘要)
 
@@ -18,7 +18,7 @@
 |---|---|
 | **文档驱动功能点 + 源码校准契约** | 优先扫描项目 `docs/`（含 `docs/official/`）、`README.md` 及接口定义提取业务功能点、边界条件与性能指标；在生成可执行测试代码时结合源码真实函数签名、模块路径与类型定义，确保生成的测试可编译、可运行 |
 | **草稿先行、四阶闭环 (`create`)** | `create` 内部按 **`drafts/`（起草）→ `plans/`（计划）→ `cases/`（规格）→ `unit/` & `benchmark/`（代码）** 流水线推进；草稿为第一落点；自阶段 0 起在 `manifest.json` 记录 `create_status` / `completed_stage`，中途受阻或中断时下次 `create` 从未完成阶段续跑 |
-| **`create` 与 `run` 严格解耦** | `create` 负责全量生成测试资产（不设子选项）；`run` 仅负责执行已生成的测试并产出报告。未执行 `create` 时直接调用 `run` 立即报错中止，绝不隐式触发生成 |
+| **`create` 与 `run` 严格解耦** | `create` 同步规划单测与基准，可用 `--module` 限定模块；`run` 仅负责执行已生成的测试并产出报告。未执行 `create` 时直接调用 `run` 立即报错中止，绝不隐式触发生成 |
 | **存量资产零破坏备份 (`_test_anything_backup/`)** | 对齐 `ad-flow` 隔离快照机制：目标工程已有非受管 `tests/` 时，先展示影响摘要并经用户明确确认，再原子迁移至 `/_test_anything_backup/original_tests/tests/`（自动配置 `.gitignore`），并在 `create` 时融合吸收原有测试逻辑 |
 | **真实执行与诚实报告 (`run`)** | 调用宿主真实测试运行器执行测试，临时产物强制收拢至 `tests/tmp/`；**严禁在 `run` 阶段篡改目标项目业务源码以“凑通过”**，如实记录通过率、失败堆栈与性能基准数据 |
 | **全英文标识与 `u_` / `b_` 前缀分流** | `tests/docs/` 与代码目录统一采用英文标识命名，不拆分子目录区分单测与基准测试，统一通过文件名前缀 `u_`（unittest）与 `b_`（benchmark）标识类型 |
@@ -165,7 +165,13 @@ flowchart LR
 
 ### 5.1 `create` 四阶段生成流水线
 
-执行 `$test-anything` 或 `$test-anything create` 时，宿主 AI 按以下四阶段顺序推进，并在一次调用内完成全量单元测试与基准测试生成：
+执行 `$test-anything` 或 `$test-anything create` 时，宿主 AI 依次为范围内的模块生成单测和基准资产。
+
+**如何判断场景是否充分**
+
+- 从每条需求出发，写清成功时的具体结果，再按风险选择边界两侧、失败分支、状态转换和条件组合。每个功能点都应有单测规格或带原因的差异记录。
+- 例如词频排序只测负数上限，无法发现正常排序出错。对输入 `"b a b c"`、上限 `2`，按词频降序、同频按字母序的规则，可直接推导出 `[("b", 2), ("a", 1)]`。这一条断言同时检查计数、排序、同频和截断。
+- 在[模块计划](templates/docs/module_plan.md.tpl)中给出优先级依据、用例编号和剩余风险。对缺失数据、未实现能力及仅能在真实环境验证的行为，写清哪些结论仍待验证。校验器可以核对追溯关系，断言能否识别业务错误还需结合契约审查。
 
 ```mermaid
 flowchart TD
@@ -225,7 +231,7 @@ flowchart TD
    - `run` 与 `create` 完全解耦。若 `tests/.state/manifest.json` 不存在、记录 `create_status: in_progress`（`create` 未完成），或对应目录（`tests/unit/`、`tests/benchmark/`）下无可执行测试文件，直接返回错误并提示执行 `$test-anything create`（未完成时即续跑）。
 2. **多语言技术栈运行器自动适配**：
    - 优先读取 `tests/.state/config.json` 与 `manifest.json` 中登记的运行命令；未显式覆盖时按项目技术栈自动选择标准运行器：
-     - **Python**：`pytest tests/unit` / `python3 -m unittest`（单测），`pytest tests/benchmark` 或 `timeit`/`pyperf` 封装（基准）
+     - **Python**：`pytest tests/unit` / `python3 -m unittest`（单测），`pytest tests/benchmark -o python_files='b_*_bench.py'` 或 `timeit`/`pyperf` 封装（基准）
      - **Go**：`go test -v ./tests/unit/...`（单测），`go test -bench=. -benchmem ./tests/benchmark/...`（基准）
      - **Node.js / TypeScript**：`vitest` / `jest` / `node --test` 执行 `tests/unit/` 与 `tests/benchmark/`
      - **Rust**：`cargo test` / `cargo bench`
@@ -240,9 +246,11 @@ flowchart TD
    - **仅保留最近一次结果**：不再生成 `u_report_<YYYYMMDD_HHMMSS>.md` 等按批次命名的历史报告，报告页眉中的 `run_id` 标识所属运行；`tests/docs/reports/` 中若残留旧版本产出的批次报告，在运行小结中列出数量并提议删除，仅在用户明确确认后删除这些文件。
 5. **状态确定性判定（严禁误报通过）**：
    - 按顺序取首个命中项：范围外为 `not_run`；退出码非 0 但未解析出失败用例（崩溃、收集/导入错误、用法错误、超时）、未实际执行任何用例（未收集或全部跳过）、计数无法解析，或退出码为 0 却解析出失败，均判 `error`；存在失败用例判 `failed`；仅当退出码为 0、无失败且至少 1 条用例实际通过（基准为至少 1 条产出指标）时判 `passed`（基准为 `completed`）。`all_report` 取最差轨状态。
+   - 单测明细按运行器实例计数，参数化实例保留参数标识。核对总数与通过、失败、跳过之和。跳过和未收集分别说明原因，存在漏测时只说明实际执行结果。
+   - 基准指标按 BM 编号登记，缺失标为 `n/a`。比较负载、环境与统计口径一致且前值非零的数据，明确耗时上升或吞吐下降的幅度。
    - `error` 时报告第 3 节写 `### 运行器异常 (error)`（退出码、原始输出尾部摘录、疑似原因与复现命令），未测得的数值写 `n/a`，严禁出现“全部通过”。
 6. **产物校验只报告、不改判**：
-   - 报告与 `last_run.json` 写完后，运行技能包内的只读校验器 `scripts/ta-verify --scope run`，把它的发现原样写入运行小结。它只核对结构与追溯一致性，**不因此改变任何 `passed` / `failed` / `error` 状态、计数、退出码或性能指标**，也不弱化上一条的诚实报告约束。校验 Exit 4 时如实报告违规，并通过 `create` 修复生成产物，而不是修改报告数字。
+   - 报告与 `last_run.json` 写完后，运行技能包内的只读校验器 `scripts/ta-verify --scope run`，把它的发现原样写入运行小结。它只核对结构与追溯一致性，**不因此改变任何 `passed` / `failed` / `error` 状态、计数、退出码或性能指标**，也不弱化上一条的诚实报告约束。概览、明细或指标矛盾时报告 Exit 4。当前活动用例在成功轨道中没有明细时给出 `REPORT_CASE_NOT_OBSERVED` 提示，核实过滤和收集范围。
 7. **覆盖率只报告、不设门槛**：
    - `run` 与 `run unittest` 在**同一次单测运行**中采集覆盖率（Python 用 `coverage run --branch`，Go 用 `-coverprofile`）；覆盖率本身永不触发第二次测试运行，唯一例外是覆盖率包裹本身导致运行器崩溃、拿不到测试结论时，允许以普通命令重跑一次并在 `reason` 写明；基准测试不采集，Python 与 Go 之外的语言记 `not_supported`。
    - 原始文件落 `tests/tmp/coverage/`，由技能包内的 `scripts/ta-verify --coverage` 解析后原样写入 `last_run.json.unit.coverage`，并渲染到单元测试报告第 1 节的覆盖率列、第 4 节“未覆盖符号”与全量报告的覆盖率列。
@@ -346,7 +354,7 @@ skills/test-anything/
 
 | 模块 (`module`) | 功能点草稿 (`drafts/`) | 测试计划 (`plans/`) | 单测规格 (`cases/u_*`) | 基准规格 (`cases/b_*`) | 单测数 / 基准数 | 最新运行状态 |
 |---|---|---|---|---|---|---|
-| `auth` | [auth_draft.md](drafts/auth_draft.md) | [auth_plan.md](plans/auth_plan.md) | [u_auth_cases.md](cases/u_auth_cases.md) | [b_auth_cases.md](cases/b_auth_cases.md) | 12 / 2 | passed |
+| `auth` | [auth_draft.md](drafts/auth_draft.md) | [auth_plan.md](plans/auth_plan.md) | [u_auth_cases.md](cases/u_auth_cases.md) | [b_auth_cases.md](cases/b_auth_cases.md) | 2 / 1 | passed |
 
 ## 3. 全局计划与最新报告导航
 
@@ -388,20 +396,20 @@ skills/test-anything/
 | 候选编号 | 关联功能点 | 场景维度 (`normal`/`boundary`/`exception`) | 候选测试描述 | 来源类型 |
 |---|---|---|---|---|
 | `CAND-U-01` | `FP-auth-01` | `normal` | 合法用户名与密码登录成功并返回有效令牌 | 文档 + 存量测试 |
-| `CAND-U-02` | `FP-auth-01` | `boundary` | 密码长度刚好在最小/最大边界值（8 位与 64 位） | 文档提取 |
+| `CAND-U-02` | `FP-auth-01` | `boundary` | 第 4 次失败尚未锁定 | 文档提取 |
 | `CAND-U-03` | `FP-auth-01` | `exception` | 连续第 5 次密码错误触发账户锁定异常 | 文档提取 |
 
 ### 3.2 性能基准候选 (`b_`)
 
 | 候选编号 | 关联功能点 | 性能热点原因 | 计划负载规模 | 关注指标 |
 |---|---|---|---|---|
-| `CAND-B-01` | `FP-auth-02` | 每次网关请求均需执行 JWT 验签，属 CPU 密集热点 | 1k / 10k 次连续验签 | `ops/sec`、`P99 latency`、内存分配 |
+| `CAND-B-01` | `FP-auth-02` | 每次网关请求均需执行 JWT 验签，属 CPU 密集热点 | 每轮 1,000 次验签 | `ops/sec`、`P99 latency`、内存分配 |
 
 ## 4. 待确认与实现差异 (Gaps)
 
 | 差异编号 | 涉及功能点 | 差异类型 | 详细说明与处置方式 |
 |---|---|---|---|
-| `GAP-auth-01` | `FP-auth-01` | `unimplemented` | 文档声明支持 OAuth2 第三方回调，但 `src/auth/` 尚无对应实现；在 `cases/` 中标记为 `todo`，暂不生成测试代码 |
+| `GAP-auth-01` | `FP-auth-02` | `missing_data` | 当前仅有基准令牌池，缺少含独立预期声明和过期时间的单测夹具。补齐后验证正常解码与过期异常。 |
 ```
 
 ---
@@ -420,8 +428,8 @@ skills/test-anything/
 ## 1. 目标技术栈与执行环境
 
 - **主语言与框架**：Python 3.11+ / `pytest`
-- **单元测试运行命令**：`pytest tests/unit -o cache_dir=tests/tmp/.pytest_cache`
-- **基准测试运行命令**：`pytest tests/benchmark -o cache_dir=tests/tmp/.pytest_cache`
+- **单元测试运行命令**：`python3 -B -m pytest tests/unit -o python_files='u_*_test.py' -o cache_dir=tests/tmp/.pytest_cache`
+- **基准测试运行命令**：`python3 -B -m pytest tests/benchmark -o python_files='b_*_bench.py' -o cache_dir=tests/tmp/.pytest_cache -s`
 - **运行期临时目录**：`tests/tmp/`（所有临时文件、缓存与覆盖率原始数据强制落盘于此）
 
 ## 2. 模块测试覆盖总表
@@ -450,6 +458,13 @@ skills/test-anything/
 | `FP-auth-01` | `UT-auth-001` | `u_` | `normal` | `src/auth/service.py :: login(username: str, password: str) -> Session` | `tests/unit/u_auth_test.py :: test_ut_auth_001_login_success` | P0 | `active` |
 | `FP-auth-01` | `UT-auth-002` | `u_` | `exception` | `src/auth/service.py :: login(username: str, password: str) -> Session` | `tests/unit/u_auth_test.py :: test_ut_auth_002_lockout_on_fifth_failure` | P0 | `active` |
 | `FP-auth-02` | `BM-auth-001` | `b_` | `cpu_hotspot` | `src/auth/token.py :: verify_jwt(token: str) -> Claims` | `tests/benchmark/b_auth_bench.py :: test_bm_auth_001_verify_jwt_throughput` | P1 | `active` |
+
+### 场景选择与剩余风险
+
+| 功能点 | 优先级依据 | 适用场景及 UT 编号 | 未覆盖项、原因与后续验证 |
+|---|---|---|---|
+| `FP-auth-01` | 登录是高频入口 | `UT-auth-001` 成功，`UT-auth-002` 第四、五次失败的状态变化 | 待补空输入及实际存储验证 |
+| `FP-auth-02` | 验签结果影响访问控制 | 仅有基准 | `GAP-auth-01` 待补夹具与单测 |
 
 ## 2. 模块夹具与 Mock 策略
 
@@ -486,12 +501,23 @@ skills/test-anything/
 - **关联功能点**：`FP-auth-01`（密码登录校验）
 - **目标符号**：`src/auth/service.py :: AuthService.login(username: str, password: str) -> Session`
 - **场景类型**：`normal`
-- **前置条件与夹具**：加载 `tests/fixtures/auth_fixtures.json` 中的 `valid_user` 样本，初始化内存态 `AuthService`
+- **前置条件与夹具**：加载 `tests/fixtures/auth_fixtures.json` 中的 `valid_user` 样本，在隔离的内存仓库中设置已有失败计数为 2，初始化 `AuthService`
 - **输入参数（Given / When）**：`username="alice"`，`password="CorrectHorseBatteryStaple1!"`
 - **预期结果与断言（Then）**：
-  1. 返回 `Session` 实例且 `session.user_id == "u_1001"`；
-  2. `session.access_token` 非空且可通过 `verify_jwt` 正常解码；
+  1. `session.user_id == "u_1001"`。
+  2. `session.access_token` 非空，解码后用户 ID 等于夹具中的预期 ID。
   3. 用户失败计数重置为 `0`。
+
+### UT-auth-002: 连续 5 次密码错误触发账户锁定
+
+- **关联功能点**：`FP-auth-01`（密码登录校验）
+- **目标符号**：`src/auth/service.py :: AuthService.login(username: str, password: str) -> Session`
+- **场景类型**：`exception`
+- **前置条件与夹具**：内存仓库中该用户已有 3 次连续失败，账户未锁定。
+- **输入参数（Given / When）**：同一用户连续输入两次错误密码。
+- **预期结果与断言（Then）**：
+  1. 第 4 次失败后账户仍未锁定，未签发令牌。
+  2. 第 5 次失败抛出 `AccountLockedError`，账户变为锁定，仍未签发令牌。
 ```
 
 #### 2. 性能基准规格（`tests/docs/cases/b_<module>_cases.md`）
@@ -507,7 +533,7 @@ skills/test-anything/
 
 | 用例 ID | 基准名称 | 关联功能点 | 目标源码符号 | 负载规模 | 核心采集指标 | 绑定基准函数 | 状态 |
 |---|---|---|---|---|---|---|---|
-| `BM-auth-001` | JWT 令牌高频验签吞吐与延迟基准 | `FP-auth-02` | `src/auth/token.py :: verify_jwt` | 1k / 10k tokens | `ops/sec`, `ns/op`, `B/op` | `test_bm_auth_001_verify_jwt_throughput` | `active` |
+| `BM-auth-001` | JWT 令牌高频验签吞吐与延迟基准 | `FP-auth-02` | `src/auth/token.py :: verify_jwt` | 1k tokens | `ops/sec`, `ns/op`, `B/op` | `test_bm_auth_001_verify_jwt_throughput` | `active` |
 
 ## 2. 基准规格详情
 
@@ -516,7 +542,7 @@ skills/test-anything/
 - **关联功能点与热点说明**：`FP-auth-02`；网关层每次 API 调用均执行验签，属于高频 CPU 密集路径
 - **目标符号**：`src/auth/token.py :: verify_jwt(token: str) -> Claims`
 - **负载规模（Workload）**：从 `tests/fixtures/auth_fixtures.json` 加载预生成的 1,000 个含标准 Claims 的合法 JWT 令牌循环调用
-- **预热与迭代策略**：预热（Warmup）5 轮，正式采样至少 100 轮或持续 2 秒，关闭外部 I/O
+- **预热与迭代策略**：计时前验证样本能正常解码，预热 5 轮，正式采样 100 轮。单次操作验签一条令牌，数据加载和校验耗时单独排除
 - **采集指标与基线阈值**：采集平均耗时（`ns/op` 或 `us/op`）、吞吐量（`ops/sec`）、每次调用内存分配；首次运行建立基线，后续运行对比退化幅度（超过 15% 在报告中标记关注）
 ```
 
@@ -536,28 +562,31 @@ skills/test-anything/
 
 import json
 from pathlib import Path
-import pytest
-from src.auth.service import AuthService, AccountLockedError
+from src.auth.service import AuthService
+from src.auth.token import verify_jwt
 
 FIXTURE_PATH = Path(__file__).resolve().parent.parent / "fixtures" / "auth_fixtures.json"
-TMP_DIR = Path(__file__).resolve().parent.parent / "tmp"
 
 
 # @case: UT-auth-001
 # @feature: FP-auth-01
 # @scenario: normal
-def test_ut_auth_001_login_success():
+def test_ut_auth_001_login_success(user_repository):
     # Arrange
     fixtures = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
     user = fixtures["valid_user"]
-    svc = AuthService()
+    # user_repository 是本用例独享的内存仓库夹具
+    user_repository.set_failures(user["username"], 2)
+    svc = AuthService(user_repository)
 
     # Act
     session = svc.login(user["username"], user["password"])
 
     # Assert
     assert session.user_id == user["expected_user_id"]
-    assert session.access_token != ""
+    assert session.access_token
+    assert verify_jwt(session.access_token).user_id == user["expected_user_id"]
+    assert user_repository.failures(user["username"]) == 0
 ```
 
 #### 2. 公共数据夹具格式（`tests/fixtures/<module>_fixtures.json`）
@@ -583,7 +612,7 @@ JSON/YAML 数据夹具顶部固定保留 `_meta` 块，声明所属模块与引�
 
 ### 7.7 `run` 阶段：测试报告格式（`tests/docs/reports/`）
 
-`run` 阶段基于真实终端输出生成结构化三段式报告：
+`run` 阶段基于真实终端输出生成报告。以下为说明格式的虚构数据。可对照 [Python 实测报告](examples/python-sample/tests/docs/reports/all_report_latest.md)与 [Go 实测报告](examples/go-sample/tests/docs/reports/all_report_latest.md)。
 
 #### 1. 单元测试报告格式（`u_report_latest.md`）
 
@@ -594,13 +623,13 @@ JSON/YAML 数据夹具顶部固定保留 `_meta` 块，声明所属模块与引�
 
 ## 1. 执行概览
 
-- **执行命令**：`pytest tests/unit -o cache_dir=tests/tmp/.pytest_cache`
+- **执行命令**：`python3 -B -m coverage run --branch --source=src/auth --data-file=tests/tmp/coverage/.coverage -m pytest tests/unit -o python_files='u_*_test.py' -o cache_dir=tests/tmp/.pytest_cache`
 - **退出码（Exit Code）**：`0`
 - **执行时间**：`2026-11-01T15:00:00+08:00`（总耗时：`420 ms`）
 
 | 总用例数 | 通过 (Passed) | 失败 (Failed) | 跳过 (Skipped) | 通过率 | 行覆盖率 | 分支覆盖率 |
 |---|---|---|---|---|---|---|
-| 18 | 18 | 0 | 0 | 100.0% | 91.4% | 83.3% |
+| 2 | 2 | 0 | 0 | 100.0% | 91.4% | 83.3% |
 
 ## 2. 模块与用例执行明细
 
@@ -611,7 +640,7 @@ JSON/YAML 数据夹具顶部固定保留 `_meta` 块，声明所属模块与引�
 
 ## 3. 失败与异常诊断
 
-本次运行全部通过，无失败用例。
+本次计划执行的两条登录用例均通过。验签仍缺少独立的功能断言，见 `GAP-auth-01`。
 <!-- 若存在失败用例，按 ### UT-xxx 逐条列出：关联 cases/ 文档路径、目标源码位置、失败断言摘要、真实错误堆栈代码块、单跑复现命令 -->
 
 ## 4. 未覆盖符号
@@ -632,18 +661,18 @@ JSON/YAML 数据夹具顶部固定保留 `_meta` 块，声明所属模块与引�
 ## 1. 运行环境与执行概览
 
 - **运行环境**：macOS / Apple Silicon / Python 3.11.8
-- **执行命令**：`pytest tests/benchmark -o cache_dir=tests/tmp/.pytest_cache`
+- **执行命令**：`python3 -B -m pytest tests/benchmark -o python_files='b_*_bench.py' -o cache_dir=tests/tmp/.pytest_cache -s`
 - **退出码（Exit Code）**：`0`（总耗时：`3,150 ms`）
 
 ## 2. 性能基准核心指标表
 
 | 基准 ID | 所属模块 | 负载规模 | 采样轮次 | 平均耗时 | P99 延迟 | 吞吐量 (`ops/sec`) | 内存分配 | 较上次变化 (`Δ%`) |
 |---|---|---|---|---|---|---|---|---|
-| `BM-auth-001` | `auth` | 1k tokens | 100 | 14.2 us/op | 21.0 us | 70,422 ops/s | 256 B/op | +1.8% (持平) |
+| `BM-auth-001` | `auth` | 1k tokens | 100 | 14.2 us/op | 21.0 us | 70,422 ops/s | 256 B/op | baseline |
 
 ## 3. 热点分析与基线对比
 
-- 所有基准用例均正常完成采样，未出现超过 15% 的性能退化或阈值告警。
+- 本次完成首轮采样。每次操作为一次验签，P99 取自逐次采样值。暂无可比历史数据。
 ```
 
 #### 3. 全量综合报告格式（`all_report_latest.md`）
@@ -657,20 +686,20 @@ JSON/YAML 数据夹具顶部固定保留 `_meta` 块，声明所属模块与引�
 
 | 测试轨道 | 运行状态 | 退出码 | 用例总数 | 通过 / 完成 | 失败 / 退化 | 耗时 | 详细报告 |
 |---|---|---|---|---|---|---|---|
-| 单元测试 (`unittest`) | `passed` | `0` | 18 | 18 | 0 | 420 ms | [u_report_latest.md](u_report_latest.md) |
-| 基准测试 (`benchmark`) | `completed` | `0` | 4 | 4 | 0 | 3,150 ms | [b_report_latest.md](b_report_latest.md) |
+| 单元测试 (`unittest`) | `passed` | `0` | 2 | 2 | 0 | 420 ms | [u_report_latest.md](u_report_latest.md) |
+| 基准测试 (`benchmark`) | `completed` | `0` | 1 | 1 | 0 | 3,150 ms | [b_report_latest.md](b_report_latest.md) |
 
 ## 2. 模块健康度矩阵
 
 | 模块 (`module`) | 单测通过率 | 基准核心吞吐 (`ops/sec`) | 行覆盖率 | 未实现/待补项 (`Gaps`) | 综合评估 |
 |---|---|---|---|---|---|
-| `auth` | 12 / 12 (100%) | 70,422 ops/s (`BM-auth-001`) | 91.4% | 1 (`GAP-auth-01`) | 健康 |
+| `auth` | 2 / 2 (100%) | 70,422 ops/s (`BM-auth-001`) | 91.4% | 1 (`GAP-auth-01`) | 登录两项通过，验签有基准结果，待补独立单测 |
 
 ## 3. 本次运行信息
 
 - **运行批次**：`20261101_150000`（执行时间：`2026-11-01T15:00:00+08:00`，范围：`all`）
-- **单测命令**：`pytest tests/unit -o cache_dir=tests/tmp/.pytest_cache`
-- **基准命令**：`pytest tests/benchmark -o cache_dir=tests/tmp/.pytest_cache`
+- **单测命令**：`python3 -B -m coverage run --branch --source=src/auth --data-file=tests/tmp/coverage/.coverage -m pytest tests/unit -o python_files='u_*_test.py' -o cache_dir=tests/tmp/.pytest_cache`
+- **基准命令**：`python3 -B -m pytest tests/benchmark -o python_files='b_*_bench.py' -o cache_dir=tests/tmp/.pytest_cache -s`
 - **状态文件**：`tests/.state/last_run.json`
 ```
 
@@ -692,8 +721,8 @@ JSON/YAML 数据夹具顶部固定保留 `_meta` 块，声明所属模块与引�
   "updated_at": "2026-10-30T17:30:00+08:00",
   "stack": {
     "language": "python",
-    "unit_runner": "pytest tests/unit -o cache_dir=tests/tmp/.pytest_cache",
-    "benchmark_runner": "pytest tests/benchmark -o cache_dir=tests/tmp/.pytest_cache"
+    "unit_runner": "python3 -B -m pytest tests/unit -o python_files='u_*_test.py' -o cache_dir=tests/tmp/.pytest_cache",
+    "benchmark_runner": "python3 -B -m pytest tests/benchmark -o python_files='b_*_bench.py' -o cache_dir=tests/tmp/.pytest_cache -s"
   },
   "backup_ref": "_test_anything_backup/original_tests/tests",
   "sources": {
@@ -730,15 +759,15 @@ JSON/YAML 数据夹具顶部固定保留 `_meta` 块，声明所属模块与引�
 
 ```json
 {
-  "run_id": "20261030_173500",
+  "run_id": "20261101_150000",
   "scope": "all",
-  "executed_at": "2026-10-30T17:35:00+08:00",
+  "executed_at": "2026-11-01T15:00:00+08:00",
   "unit": {
     "status": "passed",
-    "command": "pytest tests/unit -o cache_dir=tests/tmp/.pytest_cache",
+    "command": "python3 -B -m coverage run --branch --source=src/auth --data-file=tests/tmp/coverage/.coverage -m pytest tests/unit -o python_files='u_*_test.py' -o cache_dir=tests/tmp/.pytest_cache",
     "exit_code": 0,
-    "total": 18,
-    "passed": 18,
+    "total": 2,
+    "passed": 2,
     "failed": 0,
     "skipped": 0,
     "duration_ms": 420,
@@ -752,7 +781,7 @@ JSON/YAML 数据夹具顶部固定保留 `_meta` 块，声明所属模块与引�
       "branch_pct": 83.3,
       "raw": ["tests/tmp/coverage/coverage.json"],
       "modules": {
-        "auth": { "line_pct": 91.4, "branch_pct": 83.3, "uncovered_total": 3 }
+        "auth": { "line_pct": 91.4, "branch_pct": 83.3, "uncovered_total": 1 }
       },
       "uncovered": [
         { "module": "auth", "file": "src/auth/token.py", "symbol": "verify_jwt", "kind": "branch", "lines": "42->45" }
@@ -762,10 +791,13 @@ JSON/YAML 数据夹具顶部固定保留 `_meta` 块，声明所属模块与引�
   },
   "benchmark": {
     "status": "completed",
-    "command": "pytest tests/benchmark -o cache_dir=tests/tmp/.pytest_cache",
+    "command": "python3 -B -m pytest tests/benchmark -o python_files='b_*_bench.py' -o cache_dir=tests/tmp/.pytest_cache -s",
     "exit_code": 0,
-    "total": 4,
+    "total": 1,
     "duration_ms": 3150,
+    "metrics_summary": {
+      "BM-auth-001": { "avg_us_per_op": 14.2, "p99_us": 21.0, "ops_per_sec": 70422, "bytes_per_op": 256 }
+    },
     "report": "tests/docs/reports/b_report_latest.md"
   },
   "summary_report": "tests/docs/reports/all_report_latest.md"

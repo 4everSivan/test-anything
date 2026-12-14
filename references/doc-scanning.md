@@ -33,6 +33,21 @@ Every extracted functional point is evaluated for both tracks:
   - Identify CPU-intensive algorithms, high-frequency parsers/serializers, batch data processing loops, and memory-sensitive operations associated with `FP-<module>-<NN>`.
   - Specify the hotspot reason, planned workload scale (e.g., 100 / 1k / 10k items), and target metrics (`ops/sec`, `ns/op` or `us/op`, `P99 latency`, `B/op`).
 
+### 3.1 Select scenarios per functional point
+
+Start with a representative successful use and an independently checkable outcome. Apply the relevant rows below to each feature. Use the project's priorities, or put frequent, costly or irreversible failures first. One example per distinct outcome is usually enough for equivalent inputs.
+
+| Contract signal | Candidate to exercise | Evidence to observe |
+|---|---|---|
+| Range, length, empty or optional input | Just below, at and just above each meaningful limit. Distinguish absent, empty and zero when their semantics differ. | Exact accepted value, normalization or specified rejection |
+| Interacting flags or rules | A small decision table with a row for each distinct outcome, including conflicting inputs | Which rule wins and what remains unchanged. Cite the precedence rule or explicitly flag any assumption. |
+| Stateful operation | Allowed and forbidden transitions, repeated requests, recovery after failure | Before/after state, returned result and side-effect count |
+| Dependency or time limit | Deterministic success, timeout or failure at the dependency boundary | Error type/code, retry limit, cleanup or rollback where specified |
+
+For example, if `top_words` ranks by count then alphabetically, use `"b a b c"` with limit 2 and expect `[("b", 2), ("a", 1)]`. Also exercise zero, a negative limit and a limit larger than the vocabulary if specified. A negative-limit test alone never exercises ranking.
+
+Retain a source for each expectation. When behavior is undocumented, distinguish a legacy characterization from an approved requirement. Where the contract is ambiguous, record the competing possibilities and the missing decision. Do not infer requirements from the implementation's current output.
+
 ## 4. Gap Identification (`GAP-<module>-<NN>`)
 
 Record discrepancies explicitly rather than inventing behavior:

@@ -8,6 +8,7 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -338,6 +339,10 @@ LAST_RUN = T + "/.state/last_run.json"
 PLAN = T + "/docs/plans/wordcount_plan.md"
 CASES = T + "/docs/cases/u_wordcount_cases.md"
 REPORTS = T + "/docs/reports"
+DRAFT = T + "/docs/drafts/wordcount_draft.md"
+BENCH_CASES = T + "/docs/cases/b_wordcount_cases.md"
+UNIT_REPORT = REPORTS + "/u_report_latest.md"
+BENCH_REPORT = REPORTS + "/b_report_latest.md"
 
 
 def edit_json(root, rel, mutate):
@@ -379,6 +384,65 @@ def without_optional_dirs(root):
 
 # (name, scope, exit code, severity, expected code, mutation applied to a copy of python-sample)
 MUTATIONS = [
+    ("empty-assertions", "create", 4, "ERROR", "CASE_SPEC_INVALID",
+     lambda r: drop_line_containing(r / CASES, "返回值等于 `9`")),
+    ("placeholder-assertion", "create", 4, "ERROR", "CASE_SPEC_INVALID",
+     lambda r: replace_once(r / CASES, "返回值等于 `9`", "`<assertion_1>`")),
+    ("missing-workload", "create", 4, "ERROR", "CASE_SPEC_INVALID",
+     lambda r: drop_line_containing(r / BENCH_CASES, "- **负载规模（Workload）**")),
+    ("duplicate-assertions", "create", 4, "ERROR", "CASE_SPEC_INVALID",
+     lambda r: replace_once(r / CASES, "  1. 返回值等于 `9`", "  1. 9\n- **预期结果与断言（Then）**：0")),
+    ("duplicate-card", "create", 4, "ERROR", "CASE_TABLE_CARD_MISMATCH",
+     lambda r: write(r / CASES, read(r / CASES) + "\n### UT-wordcount-001: 重复\n")),
+    ("card-scenario-conflict", "create", 4, "ERROR", "CASE_SPEC_INVALID",
+     lambda r: replace_once(r / CASES, "**场景类型**：`normal`", "**场景类型**：`exception`")),
+    ("card-feature-conflict", "create", 4, "ERROR", "CASE_SPEC_INVALID",
+     lambda r: replace_once(r / CASES, "FP-wordcount-01`（单词计数", "FP-wordcount-02`（单词计数")),
+    ("matrix-status-conflict", "create", 4, "ERROR", "CASE_PLAN_ROW_MISMATCH",
+     lambda r: replace_once(r / PLAN, "`active`", "`todo`")),
+    ("matrix-duplicate", "create", 4, "ERROR", "CASE_ID_DUPLICATE",
+     lambda r: replace_once(r / PLAN, "UT-wordcount-002", "UT-wordcount-001")),
+    ("matrix-invalid-id", "create", 4, "ERROR", "PLAN_CASE_WITHOUT_SPEC",
+     lambda r: replace_once(r / PLAN, "UT-wordcount-002", "—")),
+    ("matrix-extra-feature", "create", 4, "ERROR", "CASE_PLAN_ROW_MISMATCH",
+     lambda r: replace_once(r / PLAN, "`FP-wordcount-01`", "`FP-wordcount-01`, `FP-wordcount-02`")),
+    ("draft-empty", "create", 4, "ERROR", "MANIFEST_MODULE_INVALID",
+     lambda r: write(r / DRAFT, "# 空草稿\n")),
+    ("draft-declaration-lost", "create", 4, "ERROR", "CASE_FEATURE_UNKNOWN",
+     lambda r: drop_line_containing(r / DRAFT, "| `FP-wordcount-01` | 单词计数")),
+    ("wrong-known-feature", "create", 4, "ERROR", "CODE_FEATURE_CASE_MISMATCH",
+     lambda r: replace_once(r / UNIT, "@feature: FP-wordcount-01", "@feature: FP-wordcount-02")),
+    ("manifest-duplicate-id", "create", 4, "ERROR", "MANIFEST_CASE_IDS_MISMATCH",
+     lambda r: edit_json(r, MANIFEST, lambda m: m["modules"]["wordcount"]["unit_code"]["case_ids"].append(
+         "UT-wordcount-001"))),
+    ("count-mismatch", "run", 4, "ERROR", "LAST_RUN_STATUS_EVIDENCE_CONFLICT",
+     lambda r: set_last_run(r, unit={"total": 99})),
+    ("report-summary-mismatch", "run", 4, "ERROR", "REPORT_EVIDENCE_MISMATCH",
+     lambda r: replace_once(r / UNIT_REPORT, "| 6 | 6 | 0 | 0 |", "| 9 | 9 | 0 | 0 |")),
+    ("report-missing-detail", "run", 4, "ERROR", "REPORT_EVIDENCE_MISMATCH",
+     lambda r: drop_line_containing(r / UNIT_REPORT, "| `UT-wordcount-001`")),
+    ("report-wrong-result", "run", 4, "ERROR", "REPORT_EVIDENCE_MISMATCH",
+     lambda r: replace_once(r / UNIT_REPORT, " PASS ", " FAIL ")),
+    ("report-pending-result", "run", 4, "ERROR", "REPORT_EVIDENCE_MISMATCH",
+     lambda r: replace_once(r / UNIT_REPORT, "UT-slugify-001", "UT-slugify-004")),
+    ("report-wrong-track", "run", 4, "ERROR", "REPORT_EVIDENCE_MISMATCH",
+     lambda r: replace_once(r / UNIT_REPORT, "UT-wordcount-001", "BM-wordcount-001")),
+    ("report-missing-metric", "run", 4, "ERROR", "REPORT_EVIDENCE_MISMATCH",
+     lambda r: drop_line_containing(r / BENCH_REPORT, "| `BM-wordcount-001`")),
+    ("blank-measurements", "run", 4, "ERROR", "REPORT_EVIDENCE_MISMATCH",
+     lambda r: replace_once(r / BENCH_REPORT, "7.33 ms/轮 | n/a | 1,364,755 条/s", "n/a | n/a | n/a")),
+    ("all-counts-disagree", "run", 4, "ERROR", "REPORT_EVIDENCE_MISMATCH",
+     lambda r: replace_once(r / REPORTS / "all_report_latest.md", "| 6 | 6 |", "| 9 | 9 |")),
+    ("all-path-missing", "run", 4, "ERROR", "RUN_REPORT_PATH_INVALID",
+     lambda r: set_last_run(r, summary_report=None)),
+    ("report-wrong-scenario", "run", 4, "ERROR", "REPORT_EVIDENCE_MISMATCH",
+     lambda r: replace_once(r / UNIT_REPORT, "`normal`", "`boundary`")),
+    ("bench-no-measurements", "run", 4, "ERROR", "LAST_RUN_STATUS_EVIDENCE_CONFLICT",
+     lambda r: set_last_run(r, benchmark={"metrics_summary": {}})),
+    ("bench-malformed", "run", 4, "ERROR", "LAST_RUN_FIELD_INVALID",
+     lambda r: set_last_run(r, benchmark={"metrics_summary": []})),
+    ("invalid-scope-object", "run", 4, "ERROR", "LAST_RUN_FIELD_INVALID",
+     lambda r: set_last_run(r, scope=[])),
     ("anchor-removed", "create", 4, "ERROR", "CODE_FUNCTION_WITHOUT_ANCHOR",
      lambda r: replace_once(r / UNIT, "# @case: UT-wordcount-001\n", "")),
     ("orphan-case", "create", 4, "ERROR", "CASE_WITHOUT_TEST_CODE",
@@ -491,6 +555,159 @@ class TestDiagnosticCoverage(unittest.TestCase):
         shutil.rmtree(SCRATCH, ignore_errors=True)
         cls.base = SCRATCH / "base"
         shutil.copytree(GOLDEN["python-sample"], cls.base, ignore=shutil.ignore_patterns("tmp"))
+
+    def scratch(self):
+        root = SCRATCH / self._testMethodName
+        shutil.copytree(self.base, root)
+        return root
+
+    def assert_scope(self, root, scope, expected=0, code=None):
+        before = snapshot(root)
+        proc = run_verify(root, "--scope", scope, "--json")
+        self.assertEqual(proc.returncode, expected, proc.stdout + proc.stderr)
+        self.assertEqual(snapshot(root), before)
+        if code:
+            level = "ERROR" if expected == 4 else "ADVISORY"
+            self.assertIn(code, codes_by_severity(proc)[level], proc.stdout)
+
+    def test_empty_skeleton_is_not_ready_for_stage_four(self):
+        root = SCRATCH / self._testMethodName
+        for folder in ("unit", "benchmark", ".state", "docs/drafts", "docs/plans", "docs/cases"):
+            (root / "tests" / folder).mkdir(parents=True)
+        state = json.loads(read(self.base / MANIFEST))
+        state.update(modules={}, sources={}, create_status="in_progress", completed_stage=3)
+        write(root / MANIFEST, json.dumps(state))
+        self.assert_scope(root, "create", 4, "MANIFEST_FIELD_INVALID")
+
+    def test_readme_examples_reconcile_without_running_example_code(self):
+        """Exercise the documented examples against the same traceability and run checks."""
+        root = SCRATCH / self._testMethodName
+        readme = read(ROOT / "README.md")
+        paths = {"draft": "drafts/auth_draft.md", "module_plan": "plans/auth_plan.md",
+                 "unit_cases": "cases/u_auth_cases.md", "benchmark_cases": "cases/b_auth_cases.md",
+                 "unit_report": "reports/u_report_latest.md", "benchmark_report": "reports/b_report_latest.md",
+                 "all_report": "reports/all_report_latest.md"}
+        for block in re.findall(r"^```markdown\n(.*?)^```", readme, re.M | re.S):
+            kind = re.search(r"\*\*type\*\*: (\w+)", block)
+            if kind and kind[1] in paths:
+                write(root / "tests/docs" / paths.pop(kind[1]), block)
+        self.assertFalse(paths, "missing examples: %s" % sorted(paths))
+        for block in re.findall(r"^```json\n(.*?)^```", readme, re.M | re.S):
+            if "run_id" in json.loads(block):
+                write(root / LAST_RUN, block)
+        verifier = load_verifier_module()
+        ctx = verifier.Ctx(verifier.Target(str(root)), "create")
+        art = verifier.Artifacts()
+        verifier.scan_docs(ctx, art)
+        verifier.check_traceability(ctx, art)
+        self.assertEqual(ctx.findings, [])
+        self.assert_scope(root, "run")
+
+    def test_unplanned_feature_needs_an_explicit_gap(self):
+        root = self.scratch()
+        draft = root / DRAFT
+        replace_once(draft, "## 3. 候选测试点分流",
+                     "| `FP-wordcount-03` | 导出 | 词表 | 格式待定 | 未知 | README |\n\n## 3. 候选测试点分流")
+        self.assert_scope(root, "create", 4, "FEATURE_WITHOUT_UNIT_OR_GAP")
+        write(draft, read(draft) + "| GAP-wordcount-01 | FP-wordcount-03 | conflict | 导出格式待确认 |\n")
+        self.assert_scope(root, "create")
+
+    def test_split_drafts_and_module_prefixes_remain_distinct(self):
+        root = self.scratch()
+        # 同时保留一个分轨草稿与本名以 u_ 开头的其他模块。
+        shutil.copyfile(root / DRAFT, root / "tests/docs/drafts/b_wordcount_draft.md")
+        for path in list((root / "tests/docs").rglob("*slugify*.md")):
+            write(path, read(path).replace("slugify", "u_slugify"))
+            path.rename(path.with_name(path.name.replace("slugify", "u_slugify")))
+        for path in (root / "tests").rglob("*slugify*.py"):
+            write(path, read(path).replace("slugify", "u_slugify"))
+            path.rename(path.with_name(path.name.replace("slugify", "u_slugify")))
+        write(root / MANIFEST, read(root / MANIFEST).replace("slugify", "u_slugify"))
+        (root / "tests/fixtures/slugify_fixtures.json").rename(root / "tests/fixtures/u_slugify_fixtures.json")
+        self.assert_scope(root, "create")
+
+    def test_pending_aliases_are_equivalent_but_pending_code_is_rejected(self):
+        root = self.scratch()
+        replace_once(root / "tests/docs/cases/u_slugify_cases.md", "| `todo` |", "| `unimplemented/todo` |")
+        self.assert_scope(root, "create")
+        for path in (root / PLAN, root / CASES):
+            replace_once(path, "| `active` |", "| `todo` |")
+        edit_json(root, MANIFEST, lambda m: m["modules"]["wordcount"]["unit_code"]["case_ids"].remove(
+            "UT-wordcount-001"))
+        self.assert_scope(root, "create", 4, "CASE_TODO_WITH_CODE")
+
+    def test_parameterized_instances_and_real_skips_count_separately(self):
+        root = self.scratch()
+        report = root / UNIT_REPORT
+        row = next(line for line in read(report).splitlines() if line.startswith("| `UT-wordcount-001`"))
+        replace_once(report, row, row.replace("sentence`", "sentence[a]`") + "\n" +
+                     row.replace("sentence`", "sentence[b]`").replace("PASS", "SKIP"))
+        replace_once(report, "| 6 | 6 | 0 | 0 | 100.0%", "| 7 | 6 | 0 | 1 | 85.7%")
+        replace_once(report, "本次运行全部通过，无失败用例。", "通过 6 个实例，另 1 个参数因缺少夹具跳过。")
+        replace_once(root / REPORTS / "all_report_latest.md", "| 6 | 6 |", "| 7 | 6 |")
+        set_last_run(root, unit={"total": 7, "skipped": 1})
+        self.assert_scope(root, "run")
+        replace_once(report, "sentence[b]", "sentence[a]")
+        self.assert_scope(root, "run", 4, "REPORT_EVIDENCE_MISMATCH")
+
+    def test_partial_discovery_is_visible_without_rejudging_a_filtered_run(self):
+        root = self.scratch()
+        report = root / UNIT_REPORT
+        drop_line_containing(report, "| `UT-wordcount-001`")
+        replace_once(report, "| 6 | 6 | 0 | 0 |", "| 5 | 5 | 0 | 0 |")
+        replace_once(report, "本次运行全部通过，无失败用例。", "通过 5 条，过滤了 UT-wordcount-001。")
+        replace_once(root / REPORTS / "all_report_latest.md", "| 6 | 6 |", "| 5 | 5 |")
+        set_last_run(root, unit={"total": 5, "passed": 5})
+        self.assert_scope(root, "run", 0, "REPORT_CASE_NOT_OBSERVED")
+
+    def test_zero_exit_with_failed_cases_contradicts_failed_verdict(self):
+        root = self.scratch()
+        report = root / UNIT_REPORT
+        replace_once(report, "| 6 | 6 | 0 | 0 | 100.0%", "| 6 | 5 | 1 | 0 | 83.3%")
+        replace_once(report, " PASS ", " FAIL ")
+        replace_once(report, "本次运行全部通过，无失败用例。", "### UT-slugify-001: 结果不符")
+        replace_once(report, "Code）**：`0`", "Code）**：`1`")
+        combined = root / REPORTS / "all_report_latest.md"
+        for path in (report, combined):
+            replace_once(path, "**status**: passed", "**status**: failed")
+        replace_once(combined, "`passed` | `0` | 6 | 6 | 0", "`failed` | `1` | 6 | 5 | 1")
+        set_last_run(root, unit={"status": "failed", "passed": 5, "failed": 1, "exit_code": 1})
+        self.assert_scope(root, "run")
+        set_last_run(root, unit={"exit_code": 0})
+        self.assert_scope(root, "run", 4, "LAST_RUN_STATUS_EVIDENCE_CONFLICT")
+
+    def test_unittest_only_preserves_stale_benchmark_report_and_allows_runner_error(self):
+        root = self.scratch()
+        stale_benchmark_report(root)
+        replace_once(root / REPORTS / "all_report_latest.md", "**run_id**: 20261124_102731",
+                     "**run_id**: 20200101_000000")
+        drop_line_containing(root / BENCH_REPORT, "| `BM-slugify-001`")
+        set_last_run(root, scope="unittest", summary_report=None,
+                     benchmark={"status": "not_run", "command": "", "exit_code": None,
+                                "total": 0, "duration_ms": 0, "metrics_summary": {}})
+        self.assert_scope(root, "run")
+        report = root / UNIT_REPORT
+        replace_once(report, "**status**: passed", "**status**: error")
+        replace_once(report, "Code）**：`0`", "Code）**：`2`")
+        replace_once(report, "本次运行全部通过，无失败用例。", "### 运行器异常 (error)\n进程提前退出。")
+        drop_line_containing(report, "| `UT-wordcount-001`")
+        set_last_run(root, unit={"status": "error", "exit_code": 2})
+        self.assert_scope(root, "run")
+
+    def test_benchmark_only_accepts_real_zero_and_ignores_old_unit_counts(self):
+        root = self.scratch()
+        for name in ("all_report_latest.md", "u_report_latest.md"):
+            replace_once(root / REPORTS / name, "**run_id**: 20261124_102731", "**run_id**: 20200101_000000")
+        drop_line_containing(root / UNIT_REPORT, "| `UT-wordcount-001`")
+        unit = json.loads(read(ROOT / "templates/state/last_run.json.tpl"))["unit"]
+        unit["coverage"]["reason"] = "仅运行基准"
+        set_last_run(root, scope="benchmark", summary_report=None, unit=unit)
+        edit_json(root, LAST_RUN, lambda data: data["benchmark"]["metrics_summary"]["BM-slugify-001"].update(
+            bytes_per_op=0))
+        self.assert_scope(root, "run")
+        edit_json(root, LAST_RUN, lambda data: data["benchmark"]["metrics_summary"].update(
+            {"BM-slugify-001": {"iterations": 20, "ns_per_op": True}}))
+        self.assert_scope(root, "run", 4, "LAST_RUN_STATUS_EVIDENCE_CONFLICT")
 
     def test_injected_violations_are_detected(self):
         for name, scope, exit_code, severity, code, mutate in MUTATIONS:

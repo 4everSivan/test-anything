@@ -1,0 +1,114 @@
+{
+  "$schema": "https://ad-flow.org/schemas/change-card.v1.json",
+  "id": "C006",
+  "title": "修复用例追溯与报告证据漏检并完善风险场景设计",
+  "version": "v0.1.0",
+  "type": "BugFix",
+  "status": "verified",
+  "branch": "codex/fix/C006-test-evidence",
+  "is_hotfix": false,
+  "target": {
+    "module": "测试技能",
+    "component": "用例设计、产物追溯与运行证据校验",
+    "design_doc": "docs/devel/design/04-产物校验与样例回归.md",
+    "design_topic": "ArtifactVerification"
+  },
+  "why": "校验器只核对用例标题、模块级功能点与部分报告字段。空断言、重复规格、错绑功能点、计划状态冲突、计数矛盾、明细遗漏及空指标都能通过。缺少逐功能点风险分析，容易把单一场景或局部执行误报为完整验证。 追加复现确认无模块的目录骨架也能误过完成检查。",
+  "precheck": {
+    "description": "在 Python 黄金样例的隔离副本注入七种独立缺陷，验证是否全部被识别。持久回归见 test_ta_verify.py。",
+    "command": "python3 -B local/tmp/c006/probe.py",
+    "expected": "七组均命中 Exit 4 时预检 Exit 0，存在漏检时 Exit 1",
+    "is_completed": true,
+    "evidence": "在 c5d0598 基线上，七个异常样例均返回 0，预检 Exit 1。修复后七项均返回 4，预检 Exit 0。另验证空工程骨架由 Exit 0 变为 MANIFEST_FIELD_INVALID、Exit 4。原始输出见 local/logs/c006/precheck.log 与 postcheck.log。持久用例可用 python3 -B -m unittest discover -s tests -p test_ta_verify.py -v 运行。"
+  },
+  "callback": {
+    "before": [
+      "git branch --show-current",
+      "scripts/adflow-verify --json"
+    ],
+    "after": [
+      "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v",
+      "scripts/ta-verify --target examples/python-sample --scope all",
+      "scripts/ta-verify --target examples/go-sample --scope all",
+      "git diff --check",
+      "scripts/adflow-verify --json",
+      "scripts/adflow-verify --card C006 --receipt"
+    ]
+  },
+  "changes": [
+    {
+      "scope": "用例设计与追溯",
+      "before": "正常、边界、异常仅列举类型，矩阵和卡片可重复或缺项，代码可错绑同模块功能点。",
+      "after": "按风险设计场景和独立断言，拒绝空骨架、缺项及错绑",
+      "impact": "create 的四阶段及只读完成检查"
+    },
+    {
+      "scope": "执行与报告",
+      "before": "总数矛盾、漏报明细和空指标不能被发现，部分执行可能被描述为全量通过。",
+      "after": "按实际执行核对计数、明细、基准指标和未测范围",
+      "impact": "run 的报告与只读复核，不改变运行器结果。"
+    }
+  ],
+  "design": {
+    "doc": "docs/devel/design/04-产物校验与样例回归.md",
+    "topic": "ArtifactVerification",
+    "modified": true,
+    "rule_diff": {
+      "before": "只核对部分跨文件引用、状态和计数。",
+      "after": "补齐规格必填项、功能点绑定和报告证据核对，分开说明设计覆盖、实际执行与代码覆盖率。"
+    }
+  },
+  "verification": {
+    "result": true,
+    "run_id": "local-20261214-09",
+    "user_quote": "确认验收 C006，合入 main 并发布 v0.1.0",
+    "signoff": "sivan（AI 代签，2026-12-14）",
+    "checks": [
+      {
+        "item": "场景与断言设计",
+        "true_if": "流程、手册与模板能引导按功能点选择适用边界、异常和独立预期，保留缺口。",
+        "false_if": "模板鼓励占位断言、虚构行为或以性能代替正确性。",
+        "evidence": "积分兑换样例 10 个单测、1 个基准 Exit 0。6 个错误版本均触发预期断言，未实现的预览功能保留为 todo。",
+        "result": true
+      },
+      {
+        "item": "用例追溯",
+        "true_if": "重复或空卡片、矩阵冲突和错误功能点绑定均能检出，合法待实现和废弃用例保留。",
+        "false_if": "任一漏检或合法状态被误阻断。",
+        "evidence": "空骨架、空断言、重复卡片、错误功能点及状态冲突均从漏检变为 Exit 4。",
+        "result": true
+      },
+      {
+        "item": "执行证据",
+        "true_if": "报告明细、真实计数与指标矛盾均有诊断，跳过、异常和分轨范围按事实保留。",
+        "false_if": "报告可凭空补齐结果，或误判允许的局部执行。",
+        "evidence": "总数矛盾、明细遗漏、空指标均触发 Exit 4。参数化、跳过、分轨和中断用例回归通过。",
+        "result": true
+      },
+      {
+        "item": "回归与隔离",
+        "true_if": "技能契约和全套测试通过，Python、Go 黄金样例及负向样例符合预期，治理校验通过。",
+        "false_if": "样例不符、测试或治理检查失败、校验修改目标文件。",
+        "evidence": "85 项测试通过，跳过 0，Exit 0。Python、Go 各实跑 6 个单测和 2 个基准，均 Exit 0。",
+        "result": true
+      }
+    ]
+  },
+  "rejections": [],
+  "sync": {
+    "design_pinned": true,
+    "changelog": true,
+    "commit": "ed3f8faaea523685f8f135840105ea267ee37765",
+    "tag": ""
+  },
+  "gate": {
+    "tool": "adflow-verify",
+    "version": "1.8.1",
+    "ran_at": "2026-12-14",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "确认验收 C006，合入 main 并发布 v0.1.0",
+    "signed_rejection_count": 0
+  }
+}

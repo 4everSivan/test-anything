@@ -16,7 +16,7 @@
 - **目标符号**：`<src_file> :: <full_signature>`
 - **场景类型**：`normal`
 - **前置条件与夹具**：`<preconditions_and_fixtures>`
-- **输入参数（Given / When）**：`<input_parameters>`
+- **输入参数（Given / When）**：<初始状态、具体输入和调用步骤>
 - **预期结果与断言（Then）**：
-  1. `<assertion_1>`
-  2. `<assertion_2>`
+  1. <根据契约独立推导的返回值、异常类型或错误码>
+  2. <适用时列出可观察的状态变化或不应发生的副作用>

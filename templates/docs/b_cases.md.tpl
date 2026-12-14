@@ -14,6 +14,6 @@
 
 - **关联功能点与热点说明**：`FP-<module>-01`；`<hotspot_reason>`
 - **目标符号**：`<src_file> :: <full_signature>`
-- **负载规模（Workload）**：`<workload_dataset_and_size>`
-- **预热与迭代策略**：`<warmup_and_iterations>`
-- **采集指标与基线阈值**：`<metrics_and_threshold>`
+- **负载规模（Workload）**：<数据来源与分布、每轮处理量>
+- **预热与迭代策略**：<预热、采样次数或时长、计时范围和计时外的结果检查>
+- **采集指标与基线阈值**：<指标、单位、退化方向与阈值依据>
