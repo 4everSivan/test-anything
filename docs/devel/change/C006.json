@@ -4,7 +4,7 @@
   "title": "修复用例追溯与报告证据漏检并完善风险场景设计",
   "version": "v0.1.0",
   "type": "BugFix",
-  "status": "in_progress",
+  "status": "verified",
   "branch": "codex/fix/C006-test-evidence",
   "is_hotfix": false,
   "target": {
@@ -59,10 +59,10 @@
     }
   },
   "verification": {
-    "result": null,
+    "result": true,
     "run_id": "local-20261214-09",
-    "user_quote": "",
-    "signoff": "",
+    "user_quote": "确认验收 C006，合入 main 并发布 v0.1.0",
+    "signoff": "sivan（AI 代签，2026-12-14）",
     "checks": [
       {
         "item": "场景与断言设计",
@@ -98,13 +98,17 @@
   "sync": {
     "design_pinned": true,
     "changelog": true,
-    "commit": "",
+    "commit": "ed3f8faaea523685f8f135840105ea267ee37765",
     "tag": ""
   },
   "gate": {
     "tool": "adflow-verify",
     "version": "1.8.1",
-    "ran_at": "",
-    "exit_code": null
+    "ran_at": "2026-12-14",
+    "exit_code": 0,
+    "from_status": "in_progress",
+    "target_status": "verified",
+    "signed_quote": "确认验收 C006，合入 main 并发布 v0.1.0",
+    "signed_rejection_count": 0
   }
 }
