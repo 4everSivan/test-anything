@@ -37,7 +37,13 @@ Every generated test code file must include:
    - **Arrange:** Load complex inputs from `tests/fixtures/<module>_fixtures.json` and direct any temporary files/directories to `tests/tmp/`.
    - **Act:** Invoke the real calibrated target symbol from the project's source code.
    - **Assert:** Verify all expected outcomes from `u_<module>_cases.md` (or record benchmark timing/iterations for `b_<module>_cases.md`).
-   - Skip or omit code generation for cases marked `status: todo` (`unimplemented`); never generate `assert True` placeholders to fake coverage.
+   - Generate no code for `todo`, `unimplemented` or `deprecated` cases. Each `@feature` must belong to its specific `@case`.
+
+Review the generated code against the specification before the syntax check:
+
+- For each Then, identify an assertion that would fail for a plausible wrong result. Avoid `assert True`, recomputing the expected value with the function under test, broad catch-all exceptions and assertions only on a mock's return value. Check documented negative effects such as no persisted write after rejection.
+- Control clocks, randomness and dependency responses at their boundaries. Recreate mutable state per test and release resources even on failure. Use deterministic synchronization for concurrency rules. Leave real-network and cross-process behavior as explicit gaps when isolated tests cannot observe them.
+- Exercise the real target in the timed loop, keep its result observable and verify correctness outside timing. Prepare fixtures and warm up separately. Reset mutable inputs between samples so later iterations do the same work. Report only metrics the runner can measure.
 
 ## 3. Shared Fixture Format (`tests/fixtures/`)
 

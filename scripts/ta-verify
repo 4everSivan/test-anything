@@ -102,14 +102,20 @@ CHECKS = {
     "CASE_FEATURE_MISSING": ("ERROR", "用例未绑定任何 FP- 功能点",
                              "在“关联功能点”列填写 FP-<module>-<NN>",
                              CP, "2. Stage 3: Structured Case Specifications (`tests/docs/cases/`)"),
-    "CASE_FEATURE_UNKNOWN": ("ERROR", "用例绑定的功能点未在该模块草稿或计划矩阵中登记",
+    "CASE_SPEC_INVALID": ("ERROR", "用例规格字段缺失、重复或与总表不符",
+                          "按单测六项或基准五项填写具体内容，核对功能点、状态及单测场景",
+                          CP, "2. Stage 3: Structured Case Specifications (`tests/docs/cases/`)"),
+    "FEATURE_WITHOUT_UNIT_OR_GAP": ("ERROR", "草稿功能点没有对应的单测规格或差异记录",
+                                    "补充对应单测规格，预期尚不明确时在差异表登记原因和后续验证",
+                                    CP, "1.2 Per-Module Test Plan (`tests/docs/plans/<module>_plan.md`)"),
+    "CASE_FEATURE_UNKNOWN": ("ERROR", "用例绑定的功能点未在该模块草稿中登记",
                              "改为该模块已登记的功能点；能力确属新功能时先补文档登记功能点",
                              DS, "2. Module Identification and Functional Point (`FP-xxx`) Extraction"),
     "CASE_NOT_IN_PLAN_MATRIX": ("ERROR", "cases 用例未出现在模块计划追溯矩阵中",
                                 "在 <module>_plan.md 追溯矩阵中为该用例补一行",
                                 CP, "1.2 Per-Module Test Plan (`tests/docs/plans/<module>_plan.md`)"),
-    "CASE_PLAN_ROW_MISMATCH": ("ERROR", "追溯矩阵行的功能点或轨道类型与 cases 规格不一致",
-                               "使矩阵行的“功能点 ID”与“类型 (u_/b_)”同 cases 规格一致",
+    "CASE_PLAN_ROW_MISMATCH": ("ERROR", "追溯矩阵行与用例规格不一致",
+                               "核对矩阵与总表中的功能点、轨道、状态及单测场景",
                                CP, "1.2 Per-Module Test Plan (`tests/docs/plans/<module>_plan.md`)"),
     "PLAN_CASE_WITHOUT_SPEC": ("ERROR", "追溯矩阵中的用例没有对应的 cases 规格",
                                "在 cases 文档补该用例规格，或从矩阵移除失效行",
@@ -128,8 +134,14 @@ CHECKS = {
                                    "每个用例只绑定一个测试函数；为多余函数分配新用例或移除重复锚点",
                                    CG, "2. Internal Test Code Format Contract"),
     "CODE_FEATURE_ANCHOR_UNKNOWN": ("ERROR", "@feature 锚点指向该模块未登记的功能点",
-                                    "将 @feature 改为该模块草稿或计划矩阵中已登记的功能点 ID",
+                                    "将 @feature 改为该用例已登记的功能点 ID",
                                     CG, "2. Internal Test Code Format Contract"),
+    "CODE_FEATURE_CASE_MISMATCH": ("ERROR", "@feature 未关联当前 @case",
+                                   "对照用例规格核实函数实际验证的功能点",
+                                   CG, "2. Internal Test Code Format Contract"),
+    "CASE_TODO_WITH_CODE": ("ERROR", "待实现用例仍绑定着测试函数",
+                            "核实能力是否已经实现，待实现用例只保留规格",
+                            CG, "2. Internal Test Code Format Contract"),
     "CASE_DEPRECATED_WITH_CODE": ("ERROR", "deprecated 用例仍绑定着测试函数",
                                  "删除该 @case 绑定的测试函数（deprecated 用例不再生成代码），或把用例状态改回 active",
                                  CP, "1.2 Per-Module Test Plan (`tests/docs/plans/<module>_plan.md`)"),
@@ -199,6 +211,12 @@ CHECKS = {
     "REPORT_CASE_UNKNOWN": ("ERROR", "报告明细引用了 cases 文档中不存在的用例 ID",
                             "报告明细只列出 cases 文档中存在的用例 ID",
                             RR, "3. Three-Part Report Contracts (`tests/docs/reports/`)"),
+    "REPORT_EVIDENCE_MISMATCH": ("ERROR", "报告与执行记录或用例规格不一致",
+                                 "对照本次运行器输出核查用例编号、状态、计数和基准指标，保留原始证据",
+                                 RR, "3. Three-Part Report Contracts (`tests/docs/reports/`)"),
+    "REPORT_CASE_NOT_OBSERVED": ("ADVISORY", "当前可执行用例未出现在本次成功轨道的明细中",
+                                 "核实筛选、收集及规格变化，说明实际执行范围，不补写虚构的结果",
+                                 RR, "3.0 Track Status Derivation"),
     # ---- 覆盖率：last_run.json.unit.coverage 与报告中的覆盖率栏目 ----
     "COVERAGE_FIELD_MISSING": ("ERROR", "unit.coverage 缺少协议必填字段",
                                "按 state-and-backup 的 coverage 协议补齐字段",
@@ -241,6 +259,11 @@ ID_LOOSE_RE = re.compile(r"(?<![A-Za-z0-9_])(UT|BM)-([A-Za-z0-9_\-]+?)-(\d+)(?![
 CASE_ID_RE = re.compile(r"^(UT|BM)-(" + MODULE + r")-(\d{3,})$")
 FP_RE = re.compile(r"(?<![A-Za-z0-9_])FP-(" + MODULE + r")-(\d{2,})(?![A-Za-z0-9_])")
 CARD_RE = re.compile(r"^###\s+((?:UT|BM)-[A-Za-z0-9_\-]+?-\d+)\s*[:：]")
+CARD_FIELD_RE = re.compile(r"^[-*+]\s+\*\*([^*]+)\*\*\s*[:：]\s*(.*)$")
+CARD_FIELDS = {
+    "u": ("关联功能点", "目标符号", "场景类型", "前置条件与夹具", "输入参数（Given / When）", "预期结果与断言（Then）"),
+    "b": ("关联功能点与热点说明", "目标符号", "负载规模（Workload）", "预热与迭代策略", "采集指标与基线阈值"),
+}
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 RUN_ID_RE = re.compile(r"^\d{8}_\d{6}$")
@@ -308,8 +331,8 @@ DECORATOR_RE = re.compile(r"^(?:@|#\[)")
 COMMENT_RE = re.compile(r"^(?:#|//)")
 ANCHOR_RE = re.compile(r"@(\w+)\s*:\s*([^\s#]+)")
 
-Case = collections.namedtuple("Case", "case_id track module features status path line")
-MatrixRow = collections.namedtuple("MatrixRow", "features track line")
+Case = collections.namedtuple("Case", "case_id track module features status scenario path line")
+MatrixRow = collections.namedtuple("MatrixRow", "features track status scenario line")
 Header = collections.namedtuple("Header", "module type run_id status")
 
 
@@ -364,8 +387,16 @@ def loose_case_id(cell):
     return match.group(0) if match else None
 
 
+def case_status(cell):
+    """规格允许用 todo、unimplemented 或两者的组合表示待实现。"""
+    status = cell.strip("` ").lower()
+    if status and all(token in ("todo", "unimplemented") for token in re.split(r"[/,，\s]+", status)):
+        return "todo"
+    return status
+
+
 def requires_code(status):
-    """规格状态不是 todo / unimplemented（可组合书写）时，用例必须有测试函数。"""
+    """待实现或已废弃的用例只保留规格。"""
     tokens = [token for token in re.split(r"[/,，\s]+", status) if token]
     return not tokens or any(token not in EXEMPT_STATUSES for token in tokens)
 
@@ -532,7 +563,7 @@ class Artifacts:
     """从目标工程 tests/ 盘点出的受管资产索引。"""
 
     def __init__(self):
-        self.drafts = {}                                  # module -> 相对路径
+        self.drafts = collections.defaultdict(list)       # module -> 综合草稿与可选分轨草稿
         self.plans = {}                                   # module -> 相对路径
         self.cases = {}                                   # (轨道 u/b, module) -> 相对路径
         self.unit_code = collections.defaultdict(list)    # module -> [相对路径]
@@ -585,7 +616,7 @@ def classify_doc(ctx, art, rel, subdir, name):
     elif subdir == "drafts":
         match = DRAFT_RE.match(name)
         if match:
-            art.drafts.setdefault(match.group(1), rel)
+            art.drafts[name[:-len("_draft.md")]].append(rel)
         else:
             ctx.add("DOC_FILE_MISPLACED", rel, "drafts/ 下须命名为 <module>_draft.md（或 u_/b_<module>_draft.md）")
     elif subdir == "plans":
@@ -699,15 +730,60 @@ def scan_target(ctx, art):
 
 
 # ---- create 范围：追溯、锚点、manifest ----
+def case_cards(ctx, rel, text):
+    """按标题划分规格，保留多行字段及重复项，避免混用相邻卡片的内容。"""
+    cards = {}
+    fields, key = None, None
+    for line, raw in enumerate(text.splitlines(), 1):
+        if re.match(r"^#{1,3}\s", raw):
+            fields, key = None, None
+            match = CARD_RE.match(raw)
+            if match:
+                cid = match.group(1)
+                if cid in cards:
+                    ctx.add("CASE_TABLE_CARD_MISMATCH", rel, "用例 %s 的 H3 卡片重复" % cid, line)
+                    continue
+                fields = collections.defaultdict(list)
+                cards[cid] = (line, fields)
+        elif fields is not None:
+            match = CARD_FIELD_RE.match(raw)
+            if match:
+                key, value = match.groups()
+                fields[key].append(value)
+            elif key and (raw.startswith((" ", "\t")) or re.match(r"^\d+\.\s", raw)):
+                fields[key][-1] += "\n" + raw.strip()
+    return cards
+
+
+def has_content(value):
+    """忽略空编号与模板占位符，数值 0 和布尔值仍是有效内容。"""
+    plain = re.sub(r"(?m)^\s*\d+\.(?:\s+|$)|<[^<>\n]+>", "", value)
+    return plain.strip("` \t\n") not in ("", "—", "...")
+
+
+def check_case_card(ctx, case, line, fields):
+    required = CARD_FIELDS[case.track]
+    problems = []
+    for key in required:
+        values = fields.get(key, [])
+        if len(values) != 1 or not has_content(values[0]):
+            problems.append(key + " 缺失、重复或为空")
+    if fields.get(required[0]) and set(features_in(fields[required[0]][0])) != set(case.features):
+        problems.append("关联功能点与总表不同")
+    if case.track == "u" and fields.get("场景类型") and fields["场景类型"][0].strip("` ") != case.scenario:
+        problems.append("场景类型与总表不同")
+    if problems:
+        ctx.add("CASE_SPEC_INVALID", case.path, "%s %s" % (case.case_id, "，".join(problems)), line)
+
+
 def parse_cases_doc(ctx, art, track, module, rel):
     """解析 cases 规格的总表与 H3 卡片，建立用例索引并核对二者一致。"""
     text = ctx.target.read(rel)
     prefix = "UT" if track == "u" else "BM"
-    columns = {"id": ("用例 ID", 0), "features": ("功能点", 2), "status": ("状态", -1)}
+    columns = {"id": ("用例 ID", 0), "features": ("功能点", 2), "status": ("状态", -1),
+               "scenario": ("场景类型", 3)}
     rows = read_table(text, "总表", columns)
-    cards = {match.group(1): number for number, raw in enumerate(text.splitlines(), 1)
-             for match in [CARD_RE.match(raw)] if match}
-    if rows is None and cards:
+    if rows is None:
         ctx.add("CASE_TABLE_CARD_MISMATCH", rel, "缺少标题含“总表”的用例总表", 1)
     listed = set()
     for line, cells in rows or []:
@@ -724,52 +800,85 @@ def parse_cases_doc(ctx, art, track, module, rel):
             continue
         listed.add(token)
         features = features_in(cells["features"])
-        status = cells["status"].strip("` ").lower()
+        status = case_status(cells["status"])
+        scenario = cells["scenario"].strip("` ") if track == "u" else None
+        if status not in ("active", "todo", "deprecated"):
+            ctx.add("CASE_SPEC_INVALID", rel, "%s 状态 %r 无效" % (token, status), line)
+        if track == "u" and scenario not in ("normal", "boundary", "exception"):
+            ctx.add("CASE_SPEC_INVALID", rel, "%s 场景 %r 无效" % (token, scenario), line)
         if not features:
             ctx.add("CASE_FEATURE_MISSING", rel, "用例 %s 未绑定 FP- 功能点" % token, line)
-        art.cases_by_id[token] = Case(token, track, module, features, status, rel, line)
+        art.cases_by_id[token] = Case(token, track, module, features, status, scenario, rel, line)
+    if ctx.muted:
+        return  # run 只需总表索引
+    cards = case_cards(ctx, rel, text)
     for token in sorted(listed - set(cards)):
         ctx.add("CASE_TABLE_CARD_MISMATCH", rel, "用例 %s 在总表有行但缺少 H3 用例卡片" % token,
                 art.cases_by_id[token].line)
-    for token, line in sorted(cards.items()):
+    for token, (line, fields) in sorted(cards.items()):
         if token not in listed:
             ctx.add("CASE_TABLE_CARD_MISMATCH", rel, "H3 卡片 %s 在总表中没有对应行" % token, line)
+        else:
+            check_case_card(ctx, art.cases_by_id[token], line, fields)
+
+
+def check_draft_features(ctx, art, module, cases):
+    """只从草稿清单读取功能点；矩阵或正文中的引用不能作为自己的声明。"""
+    declarations, gaps = {}, set()
+    for rel in art.drafts.get(module, []):
+        text = ctx.target.read(rel)
+        for line, cells in read_table(text, "功能点拆解清单", {"id": ("功能点 ID", 0)}) or []:
+            for feature in features_in(cells["id"]):
+                if FP_RE.fullmatch(feature).group(1) != module:
+                    ctx.add("CASE_FEATURE_UNKNOWN", rel, "%s 不属于模块 %s" % (feature, module), line)
+                else:
+                    declarations[feature] = (rel, line)
+        columns = {"id": ("差异编号", 0), "features": ("功能点", 1), "reason": ("说明", 3)}
+        for _, cells in read_table(text, "待确认与实现差异", columns) or []:
+            if re.fullmatch(r"GAP-" + re.escape(module) + r"-\d{2,}", cells["id"].strip("` ")) \
+                    and has_content(cells["reason"]):
+                gaps.update(features_in(cells["features"]))
+    art.declared_fps[module].update(declarations)
+    planned = {fp for case in cases.values() if case.track == "u" for fp in case.features}
+    for feature in sorted(set(declarations) - planned - gaps):
+        rel, line = declarations[feature]
+        ctx.add("FEATURE_WITHOUT_UNIT_OR_GAP", rel, "%s 缺少单测规格或差异记录" % feature, line)
 
 
 def check_module_matrix(ctx, art, module):
     """模块计划追溯矩阵与 cases 规格、草稿功能点的双向核对。"""
-    draft = art.drafts.get(module)
-    if draft is not None:
-        art.declared_fps[module].update(
-            features_in(" ".join(ctx.target.read(draft).splitlines())))
     cases = {cid: case for cid, case in art.cases_by_id.items() if case.module == module}
+    check_draft_features(ctx, art, module, cases)
     plan = art.plans.get(module)
     matrix = {}
     if plan is None:
         ctx.add("MODULE_PLAN_MISSING", "tests/docs/plans", "模块 %s 有 cases 规格但缺少 %s_plan.md" % (module, module))
     else:
         text = ctx.target.read(plan)
-        art.declared_fps[module].update(features_in(" ".join(text.splitlines())))
-        columns = {"features": ("功能点", 0), "id": ("用例 ID", 1), "track": ("类型", 2)}
+        columns = {"features": ("功能点", 0), "id": ("用例 ID", 1), "track": ("类型", 2),
+                   "scenario": ("场景", 3), "status": ("状态", -1)}
         for line, cells in read_table(text, "追溯矩阵", columns) or []:
             token = loose_case_id(cells["id"])
-            if strict_case_id(token) is None:
+            if token is None or strict_case_id(token) is None:
                 ctx.add("PLAN_CASE_WITHOUT_SPEC", plan, "追溯矩阵该行的用例 ID 无法识别: %r" % cells["id"], line)
                 continue
-            matrix[token] = MatrixRow(cells["features"], cells["track"].strip("` ").lower(), line)
-    declared = art.declared_fps[module]
+            if token in matrix:
+                ctx.add("CASE_ID_DUPLICATE", plan, "矩阵中用例 %s 重复出现" % token, line)
+                continue
+            matrix[token] = MatrixRow(set(features_in(cells["features"])), cells["track"].strip("` ").lower(),
+                                      case_status(cells["status"]), cells["scenario"].strip("` "), line)
     for cid, case in sorted(cases.items()):
-        if declared:
-            for feature in case.features:
-                if feature not in declared:
-                    ctx.add("CASE_FEATURE_UNKNOWN", case.path, "用例 %s 绑定的功能点 %s 未在模块 %s 的草稿或计划矩阵中登记" % (cid, feature, module), case.line)
+        for feature in case.features:
+            if feature not in art.declared_fps[module]:
+                ctx.add("CASE_FEATURE_UNKNOWN", case.path, "%s 的 %s 未在本模块草稿清单中登记" % (cid, feature), case.line)
         row = matrix.get(cid)
         if row is None:
             if plan is not None:
                 ctx.add("CASE_NOT_IN_PLAN_MATRIX", plan, "用例 %s 未出现在追溯矩阵中" % cid)
-        elif any(feature not in features_in(row.features) for feature in case.features) \
-                or row.track != "%s_" % case.track:
-            ctx.add("CASE_PLAN_ROW_MISMATCH", plan, "用例 %s 的矩阵行（功能点 %s，类型 %r）与 cases 规格（功能点 %s，类型 %s_）不一致" % (cid, row.features, row.track, ", ".join(case.features), case.track), row.line)
+        elif (set(case.features) != row.features or row.track != case.track + "_" or row.status != case.status
+              or (case.track == "u" and row.scenario != case.scenario)):
+            ctx.add("CASE_PLAN_ROW_MISMATCH", plan,
+                    "%s 的矩阵行与用例总表不符，请对照 %s 第 %d 行" % (cid, case.path, case.line), row.line)
     for token, row in sorted(matrix.items()):
         if token not in cases:
             ctx.add("PLAN_CASE_WITHOUT_SPEC", plan, "追溯矩阵中的用例 %s 没有对应的 cases 规格" % token, row.line)
@@ -782,6 +891,7 @@ def check_code_file(ctx, art, rel, track, module, bound):
         if missing:
             ctx.add("CODE_FUNCTION_WITHOUT_ANCHOR", rel, "函数 %s 缺少 %s 锚点注释" % (name, " / ".join("@" + key for key in missing)), line)
         case_id = anchors.get("case")
+        feature = anchors.get("feature")
         if case_id is not None:
             target = art.cases_by_id.get(case_id)
             if target is None:
@@ -792,12 +902,16 @@ def check_code_file(ctx, art, rel, track, module, bound):
                 ctx.add("CODE_CASE_ANCHOR_DUPLICATE", rel, "函数 %s 与函数 %s 重复绑定用例 %s" % (name, bound[case_id], case_id), line)
             else:
                 bound[case_id] = name
-                if "deprecated" in target.status.split():
+                if target.status == "deprecated":
                     ctx.add("CASE_DEPRECATED_WITH_CODE", rel, "函数 %s 仍绑定着已标记 deprecated 的用例 %s；该用例不应再生成测试代码" % (name, case_id), line)
-        feature = anchors.get("feature")
-        declared = art.declared_fps.get(module)
-        if feature is not None and declared and feature not in declared:
-            ctx.add("CODE_FEATURE_ANCHOR_UNKNOWN", rel, "函数 %s 的 @feature %s 未在模块 %s 的草稿或计划矩阵中登记" % (name, feature, module), line)
+                elif target.status == "todo":
+                    ctx.add("CASE_TODO_WITH_CODE", rel, "函数 %s 绑定了待实现的 %s" % (name, case_id), line)
+                if feature in art.declared_fps[module] and feature not in target.features:
+                    ctx.add("CODE_FEATURE_CASE_MISMATCH", rel, "%s 的 %s 与 %s 关联的 %s 不符" %
+                            (name, feature, case_id, target.features), line)
+        if feature is not None and feature not in art.declared_fps[module]:
+            ctx.add("CODE_FEATURE_ANCHOR_UNKNOWN", rel, "函数 %s 的 %s 未在模块 %s 草稿中登记" %
+                    (name, feature, module), line)
 
 
 def index_cases(ctx, art):
@@ -815,7 +929,12 @@ def check_traceability(ctx, art):
     ctx.enter("用例追溯")
     for track, module in sorted(art.cases):
         parse_cases_doc(ctx, art, track, module, art.cases[(track, module)])
-    for module in sorted({module for _, module in art.cases}):
+    modules = set(art.plans) | {module for _, module in art.cases}
+    # u_/b_ 既可能是分轨前缀，也可能属于模块名。已登记模块优先按原名匹配。
+    for name in sorted(set(art.drafts) - modules):
+        if name.startswith(("u_", "b_")) and name[2:] in modules:
+            art.drafts[name[2:]].extend(art.drafts.pop(name))
+    for module in sorted(set(art.drafts) | modules):
         check_module_matrix(ctx, art, module)
 
 
@@ -876,6 +995,8 @@ def check_manifest_module(ctx, art, module, entry):
             bad(key + ".sha256", "64 位十六进制的 SHA-256")
             digest = None
         if isinstance(case_ids, list) and all(isinstance(item, str) for item in case_ids):
+            if len(case_ids) != len(set(case_ids)):
+                ctx.add("MANIFEST_CASE_IDS_MISMATCH", where, "%s.case_ids 存在重复编号" % key)
             if set(case_ids) != active:
                 ctx.add("MANIFEST_CASE_IDS_MISMATCH", where, "%s.case_ids 与 cases 文档中需生成代码的用例不一致：仅 manifest 有 %s；仅 cases 有 %s" % (key, sorted(set(case_ids) - active) or "无", sorted(active - set(case_ids)) or "无"))
         else:
@@ -940,6 +1061,8 @@ def check_manifest(ctx, art):
     if not isinstance(modules, dict):
         invalid("modules", "以模块名为键的对象")
         return
+    if not modules:
+        invalid("modules", "至少一个模块，空骨架无法通过 Stage 4 完成检查")
     if "module_scope" in data:
         scope = data["module_scope"]
         if not (isinstance(scope, list) and all(isinstance(item, str) and re.fullmatch(MODULE, item) for item in scope)):
@@ -950,6 +1073,8 @@ def check_manifest(ctx, art):
                 invalid("module_scope", "modules 中已登记的模块名；未知模块 %s" % ", ".join(sorted(unknown)))
     for module in sorted(modules):
         check_manifest_module(ctx, art, module, modules[module])
+        if not art.declared_fps.get(module):
+            ctx.add("MANIFEST_MODULE_INVALID", rel, "模块 %s 缺少可追溯的草稿功能点清单" % module)
     on_disk = {module for _, module in art.cases}
     for module in sorted(on_disk - set(modules)):
         ctx.add("MANIFEST_MODULE_UNREGISTERED", rel, "模块 %s 在 cases/ 有规格但未登记到 manifest.modules" % module)
@@ -1513,9 +1638,47 @@ def check_track(ctx, rel, name, summary, statuses, fields):
             valid = False  # 计数不是整数时，后续的状态证据核对无法安全比较
     if "metrics_summary" in fields and not isinstance(summary["metrics_summary"], dict):
         invalid("metrics_summary", "对象")
+        valid = False
     if not isinstance(summary["report"], str):
         invalid("report", "报告路径字符串")
     return summary if valid else None
+
+
+def check_run_evidence(ctx, rel, unit, bench):
+    """状态只与本次运行证据核对。运行器异常时允许只有部分结果。"""
+    def conflict(message):
+        ctx.add("LAST_RUN_STATUS_EVIDENCE_CONFLICT", rel, message)
+
+    for name, track in (("unit", unit), ("benchmark", bench)):
+        if not track:
+            continue
+        status, code = track["status"], track["exit_code"]
+        if status == "not_run":
+            if code is not None or track["total"] or track.get("metrics_summary"):
+                conflict("%s 未运行却有退出码、计数或指标" % name)
+        elif status == "failed" and (not is_int(code) or code == 0):
+            conflict("%s 为 failed，缺少非零退出码" % name)
+        elif status in ("passed", "completed") and (code != 0 or track["total"] < 1):
+            conflict("%s 成功需要退出码 0 且至少有一条结果" % name)
+
+    if unit:
+        count = unit["passed"] + unit["failed"] + unit["skipped"]
+        if unit["status"] != "error" and unit["total"] != count:
+            conflict("unit.total 为 %d，通过、失败与跳过合计为 %d" % (unit["total"], count))
+        if unit["status"] == "passed" and (unit["failed"] or not unit["passed"]):
+            conflict("unit 为 passed，须至少一条通过且无失败")
+        if unit["status"] == "failed" and not unit["failed"]:
+            conflict("unit 为 failed，但失败计数为 0")
+
+    if bench and bench["status"] == "completed":
+        metrics = bench["metrics_summary"]
+        if len(metrics) != bench["total"]:
+            conflict("benchmark.total 为 %d，指标记录有 %d 项" % (bench["total"], len(metrics)))
+        for cid, values in metrics.items():
+            if not isinstance(values, dict) or not any(
+                    is_number(value) and value >= 0 for key, value in values.items()
+                    if key.strip().lower() not in ("", "iterations", "rounds", "samples")):
+                conflict("基准 %s 缺少实测数值指标" % cid)
 
 
 def check_run_state(ctx):
@@ -1541,7 +1704,8 @@ def check_run_state(ctx):
         return None
     if not (isinstance(data["run_id"], str) and RUN_ID_RE.match(data["run_id"])):
         invalid("run_id", "YYYYMMDD_HHMMSS")
-    if data["scope"] not in SCOPE_REPORTS:
+    valid_scope = isinstance(data["scope"], str) and data["scope"] in SCOPE_REPORTS
+    if not valid_scope:
         invalid("scope", "all / unittest / benchmark")
     if not is_iso8601(data["executed_at"]):
         invalid("executed_at", "ISO-8601 时间戳")
@@ -1550,27 +1714,21 @@ def check_run_state(ctx):
     for track, name in ((unit, "unit"), (bench, "benchmark")):
         if track and track["report"] != "%s/%s" % (REPORT_DIR, REPORT_FILES[name]):
             ctx.add("RUN_REPORT_PATH_INVALID", rel, "%s.report 应为 %s" % (name, REPORT_FILES[name]))
-    if data["summary_report"] is not None and data["summary_report"] != "%s/%s" % (REPORT_DIR, REPORT_FILES["all"]):
-        ctx.add("RUN_REPORT_PATH_INVALID", rel, "summary_report 应为 %s 或 null" % REPORT_FILES["all"])
+    expected_path = "%s/%s" % (REPORT_DIR, REPORT_FILES["all"]) if data["scope"] == "all" else None
+    if valid_scope and data["summary_report"] != expected_path:
+        ctx.add("RUN_REPORT_PATH_INVALID", rel, "summary_report 应为 %s" % (expected_path or "null"))
 
-    # 诚实报告：passed / completed 必须有退出码与用例计数作为证据。
-    if unit:
-        if unit["status"] == "passed" and not (unit["exit_code"] == 0 and unit["failed"] == 0 and unit["passed"] >= 1):
-            ctx.add("LAST_RUN_STATUS_EVIDENCE_CONFLICT", rel, "unit 为 passed，但未同时满足退出码 0、失败 0、至少 1 条通过")
-        elif unit["status"] == "failed" and unit["failed"] < 1:
-            ctx.add("LAST_RUN_STATUS_EVIDENCE_CONFLICT", rel, "unit 为 failed，但失败计数为 0")
-    if bench and bench["status"] == "completed" and not (bench["exit_code"] == 0 and bench["total"] >= 1):
-        ctx.add("LAST_RUN_STATUS_EVIDENCE_CONFLICT", rel, "benchmark 为 completed，但未同时满足退出码 0、至少 1 条基准产出指标")
-
-    if unit and bench and data["scope"] in SCOPE_REPORTS:
+    check_run_evidence(ctx, rel, unit, bench)
+    if unit and bench and valid_scope:
         in_scope = SCOPE_REPORTS[data["scope"]]
         for track, name in ((unit, "unit"), (bench, "benchmark")):
             if (name in in_scope) != (track["status"] != "not_run"):
                 ctx.add("RUN_TRACK_SCOPE_MISMATCH", rel, "scope 为 %s，%s 轨道状态却为 %s" % (data["scope"], name, track["status"]))
-    if unit is None or bench is None or data["scope"] not in SCOPE_REPORTS:
+    if unit is None or bench is None or not valid_scope:
         return None
     return {"run_id": data["run_id"], "scope": data["scope"],
             "unit": unit["status"], "benchmark": bench["status"],
+            "summaries": {"unit": unit, "benchmark": bench},
             "coverage": check_coverage_state(ctx, unit)}
 
 
@@ -1588,6 +1746,106 @@ def read_report_header(ctx, rel, kind):
         ctx.add("REPORT_HEADER_INVALID", rel, "页眉 status %r 不属于 %s" % (match.group("status"), " / ".join(REPORT_STATUSES[kind])), 3)
         return None
     return Header(match.group("module"), match.group("type"), match.group("run_id"), match.group("status"))
+
+
+def check_unit_counts(ctx, rel, text, unit, counts):
+    """核对第 1 节概览、逐实例明细和状态文件。"""
+    rows = table_rows(h2_section(text, 1) or "")
+    for column, key, result in (("总用例数", "total", None), ("通过", "passed", "PASS"),
+                                ("失败", "failed", "FAIL"), ("跳过", "skipped", "SKIP")):
+        pos, index = column_of(rows, column)
+        cells = rows[pos + 1] if pos is not None and pos + 1 < len(rows) else []
+        value = cells[index].strip("` ") if index is not None and index < len(cells) else ""
+        detail = counts[result] if result else sum(counts.values())
+        if value != str(unit[key]) or detail != unit[key]:
+            ctx.add("REPORT_EVIDENCE_MISMATCH", rel, "%s 的概览为 %r，明细为 %d，unit.%s 为 %d" %
+                    (column, value, detail, key, unit[key]))
+
+
+def check_report_details(ctx, art, rel, text, kind, summary):
+    """仅从本次分轨报告的结果表取证，排除正文、诊断和其他批次。"""
+    unit = kind == "unit"
+    track = "u" if unit else "b"
+    title = "模块与用例执行明细" if unit else "性能基准核心指标表"
+    columns = {"id": ("用例 ID" if unit else "基准 ID", 0), "module": ("所属模块", 1)}
+    if unit:
+        columns.update(status=("状态", 4), function=("绑定测试函数", 3), scenario=("场景类型", 2))
+    else:
+        columns.update(mean=("平均耗时", 4), p99=("P99", 5), rate=("吞吐量", 6), memory=("内存分配", 7))
+    seen, observed, counts = set(), set(), collections.Counter()
+    for line, cells in read_table(text, title, columns) or []:
+        cid = loose_case_id(cells["id"])
+        case = art.cases_by_id.get(cid)
+        if case is None:
+            if cid is None:  # 未登记的 ID 已由全文检查报告
+                ctx.add("REPORT_EVIDENCE_MISMATCH", rel, "明细行缺少用例编号", line)
+            continue
+        if (case.track != track or case.status != "active"
+                or case.module != cells["module"].strip("` ")):
+            ctx.add("REPORT_EVIDENCE_MISMATCH", rel, "%s 与轨道、所属模块或可执行状态不符" % cid, line)
+        # 同一 UT 可带不同参数，保留运行器的实例标识。
+        instance = (cid, cells.get("function", "").strip("` "))
+        if instance in seen:
+            ctx.add("REPORT_EVIDENCE_MISMATCH", rel, "%s 重复记录同一实例" % cid, line)
+        seen.add(instance)
+        observed.add(cid)
+        if unit:
+            if cells["scenario"].strip("` ") != case.scenario or not has_content(cells["function"]):
+                ctx.add("REPORT_EVIDENCE_MISMATCH", rel, "%s 场景不符或缺少绑定函数" % cid, line)
+            status = cells["status"].strip("` ").upper()
+            if status not in ("PASS", "FAIL", "SKIP"):
+                ctx.add("REPORT_EVIDENCE_MISMATCH", rel, "%s 的结果 %r 无效" % (cid, status), line)
+            counts[status] += 1
+        elif summary["status"] == "completed" and not any(
+                re.search(r"\d", cells[key]) for key in ("mean", "p99", "rate", "memory")):
+            ctx.add("REPORT_EVIDENCE_MISMATCH", rel, "%s 没有列出任何实测指标" % cid, line)
+
+    if unit and summary["status"] in ("passed", "failed"):
+        check_unit_counts(ctx, rel, text, summary, counts)
+    if not unit and summary["status"] == "completed":
+        metrics = set(summary["metrics_summary"])
+        if observed != metrics:
+            ctx.add("REPORT_EVIDENCE_MISMATCH", rel, "基准明细与指标编号不符，仅明细有 %s，仅指标有 %s" %
+                    (sorted(observed - metrics), sorted(metrics - observed)))
+    if summary["status"] in ("passed", "completed"):
+        active = {cid for cid, case in art.cases_by_id.items()
+                  if case.track == track and case.status == "active"}
+        missing = sorted(active - observed)
+        if missing:
+            ctx.add("REPORT_CASE_NOT_OBSERVED", rel, "当前规格中有 %d 条未见明细：%s" %
+                    (len(missing), "、".join(missing)))
+
+
+def check_combined_totals(ctx, rel, text, summaries):
+    """双轨概览应保留各轨原有判定，退化数不能当成失败数。"""
+    columns = {"track": ("测试轨道", 0), "status": ("运行状态", 1), "exit_code": ("退出码", 2),
+               "total": ("用例总数", 3), "passed": ("通过", 4), "failed": ("失败", 5)}
+    seen = set()
+    for line, cells in read_table(text, "双轨执行总览", columns) or []:
+        label = cells["track"].lower()
+        if "单元测试" in label or "unittest" in label:
+            kind = "unit"
+        elif "基准测试" in label or "benchmark" in label:
+            kind = "benchmark"
+        else:
+            ctx.add("REPORT_EVIDENCE_MISMATCH", rel, "无法识别测试轨道 %r" % label, line)
+            continue
+        if kind in seen:
+            ctx.add("REPORT_EVIDENCE_MISMATCH", rel, "%s 在双轨概览重复出现" % kind, line)
+        seen.add(kind)
+        summary = summaries[kind]
+        keys = ["status"]
+        if is_int(summary["exit_code"]):
+            keys.append("exit_code")
+        if summary["status"] != "error":
+            keys.append("total")
+            if kind == "unit":
+                keys.extend(("passed", "failed"))
+        for key in keys:
+            if cells[key].strip("` ") != str(summary[key]):
+                ctx.add("REPORT_EVIDENCE_MISMATCH", rel, "双轨概览与 %s.%s 不一致" % (kind, key), line)
+    for kind in sorted(set(summaries) - seen):
+        ctx.add("REPORT_EVIDENCE_MISMATCH", rel, "双轨概览缺少 %s" % kind)
 
 
 def check_reports(ctx, art, last_run):
@@ -1626,6 +1884,10 @@ def check_reports(ctx, art, last_run):
         for match in ID_LOOSE_RE.finditer(text):
             if match.group(0) not in art.cases_by_id:
                 ctx.add("REPORT_CASE_UNKNOWN", rel, "报告引用了 cases 文档中不存在的用例 %s" % match.group(0), line_number(text, match.start()))
+        if kind == "all" and kind in expected:
+            check_combined_totals(ctx, rel, text, last_run["summaries"])
+        elif kind in expected:
+            check_report_details(ctx, art, rel, text, kind, last_run["summaries"][kind])
     check_coverage_reports(ctx, last_run.get("coverage"), produced)
 
 

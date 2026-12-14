@@ -1,15 +1,14 @@
 ---
 name: test-anything
 description: >-
-  Generate and execute document-driven unit tests and performance benchmarks in a
-  standardized `tests/` hierarchy. Use when the user invokes `$test-anything`,
-  requests `/test-anything` in a compatible host, or asks to run `$test-anything help`,
-  `$test-anything create`, or `$test-anything run [unittest|benchmark]` for a target project.
+  Generate or run traceable unit tests and performance benchmarks from project
+  requirements, source contracts and existing tests. Use for `$test-anything`,
+  `/test-anything`, or requests to build or run this managed `tests/` suite.
 metadata:
   version: "0.1.0"
 ---
 
-# test-anything: Document-Driven Full-Stack Testing Skill
+# test-anything: Document-Driven Unit Tests and Benchmarks
 
 Build, maintain, and execute a traceable `tests/` suite (`docs/`, `unit/`, `benchmark/`, `fixtures/`, `tmp/`, `.state/`) from a target project's documentation, source code contracts, and legacy tests.
 
@@ -33,6 +32,7 @@ Resolve the user's invocation into one of three strictly separated tracks:
 - Follow [workflow.yaml](workflow.yaml) stage by stage using the host's native file, search, and command execution tools. Do not require external workflow engines.
 - Target the project named by the user, otherwise the current working directory. If the target directory is ambiguous, ask before writing.
 - Resolve all references and templates relative to this `SKILL.md` file.
+- For `create`, account for each feature's expected outcomes, applicable risks and open gaps. Derive assertions independently of the implementation. For `run`, reconcile planned IDs with observed results and disclose skips, missing cases and limits of the environment. Keep design coverage, execution results and code coverage separate.
 
 ## 3. Core Principles
 

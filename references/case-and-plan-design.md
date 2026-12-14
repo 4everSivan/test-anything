@@ -20,6 +20,10 @@ Render from [templates/docs/module_plan.md.tpl](../templates/docs/module_plan.md
    - Set `状态` to `active` for implemented targets, `todo` for `unimplemented` gaps, and `deprecated` when the capability has been removed from the source. A `deprecated` case keeps its specification card and summary row for traceability but generates no test code; never delete it physically.
 2. `## 2. 模块夹具与 Mock 策略`: Document the fixtures in `tests/fixtures/<module>_fixtures.*` and mock boundaries.
 
+Under Section 1, record the scenario decisions for each feature alongside the matrix. Link each applicable outcome and inherited assertion to a UT ID or a specific draft gap with a reason and next step. Explain significant exclusions, including behavior requiring integration or real infrastructure. A benchmark, a pending specification or a mock of an external system cannot establish that the real behavior works.
+
+Review in reverse too. Each matrix ID appears once in the summary and once as an H3 card. Keep the same feature set, track, unit scenario and status wherever recorded. Keep each of the required fields below exactly once with a concrete value. Omit unused template examples. Preserve the summary header on tracks with no applicable cases and explain the absence outside the table.
+
 ## 2. Stage 3: Structured Case Specifications (`tests/docs/cases/`)
 
 All case specification files live flat in `tests/docs/cases/` and use `u_` or `b_` prefixes. Both follow the **Summary Table + Per-Case H3 Card** layout.
@@ -36,6 +40,8 @@ Render from [templates/docs/u_cases.md.tpl](../templates/docs/u_cases.md.tpl) wi
   5. `- **输入参数（Given / When）**`: concrete argument values or payload construction
   6. `- **预期结果与断言（Then）**`: numbered list of deterministic assertions on return value, state mutation, or raised exception
 
+Derive expected values from the cited rule, a hand-worked example, a trusted fixture or an independent invariant. Specify the observable difference a defect would cause. For example, rejecting a duplicate request may require both an exact error code and zero extra writes. If only the calling convention changed, adapt the call and retain the expected behavior. Document disagreements as gaps instead of weakening the assertion.
+
 ### 2.2 Benchmark Cases (`tests/docs/cases/b_<module>_cases.md`)
 
 Render from [templates/docs/b_cases.md.tpl](../templates/docs/b_cases.md.tpl) with header `> **module**: <module> ｜ **type**: benchmark_cases ｜ **updated_at**: YYYY-MM-DD ｜ **status**: active`:
@@ -45,4 +51,6 @@ Render from [templates/docs/b_cases.md.tpl](../templates/docs/b_cases.md.tpl) wi
   2. `- **目标符号**`: `<source_file> :: <function_or_method_signature>`
   3. `- **负载规模（Workload）**`: dataset size/scale and `tests/fixtures/` source
   4. `- **预热与迭代策略**`: warmup rounds, sample iterations or duration window
-  5. `- **采集指标与基线阈值**`: target metrics (`ops/sec`, `ns/op` or `us/op`, `P99 latency`, `B/op`) and SLA or regression threshold
+  5. `- **采集指标与基线阈值**`: metric, unit, direction of degradation and any sourced SLA or comparison threshold. Label a first measurement as a baseline.
+
+In the workload field define one operation, input distribution and reproducible construction. In the iteration field specify what is timed and how to check the result outside that interval. Separate setup, cold start and steady-state work where they measure different things.

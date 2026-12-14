@@ -10,7 +10,7 @@
 
 | 总用例数 | 通过 (Passed) | 失败 (Failed) | 跳过 (Skipped) | 通过率 | 行覆盖率 | 分支覆盖率 |
 |---|---|---|---|---|---|---|
-| 0 | 0 | 0 | 0 | 0.0% | N/A | N/A |
+| <total> | <passed> | <failed> | <skipped> | <pass_rate> | N/A | N/A |
 
 <coverage_note>
 
@@ -18,7 +18,10 @@
 
 | 用例 ID | 所属模块 | 场景类型 | 绑定测试函数 | 状态 | 耗时 (ms) |
 |---|---|---|---|---|---|
-| `UT-<module>-001` | `<module>` | `normal` | `<test_func_name>` | PASS | 0.0 |
+| `UT-<module>-001` | `<module>` | `<scenario>` | `<test_func_and_parameter_id>` | <PASS/FAIL/SKIP> | <duration_ms> |
+
+- **执行范围**：<应测与实际发现的用例编号数、参数化实例数、通过率分母>
+- **未验证项**：<按编号说明跳过、未收集或中断的原因及剩余风险>
 
 ## 3. 失败与异常诊断
 

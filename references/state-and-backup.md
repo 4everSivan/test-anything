@@ -79,7 +79,7 @@ Use [templates/state/manifest.json.tpl](../templates/state/manifest.json.tpl). R
 - `modules`: map of `<module>` to `{ "draft", "plan", "unit_cases_doc", "benchmark_cases_doc", "fixtures", "unit_code": { "path", "sha256", "case_ids" }, "benchmark_code": { "path", "sha256", "case_ids" } }`
 - `module_scope` (optional): array of module names covered by the most recent `create`. An empty array or an absent field means the full project. Stage 0 writes it as the deduplicated `--module` list, or `[]` without `--module`; a resume keeps the recorded value, a full create leaves `[]` on completion, and a bare incremental create also writes `[]` because recomputing only changed modules is runtime behavior, not scope. Under `create --module`, only these modules' entries and `sources` hashes are updated, `completed_stage` advances only for them, and Stage 4 leaves every out-of-scope `modules` entry byte-for-byte unchanged. `--module` is rejected in fresh and legacy modes, which stop and report without writing or migrating anything.
 
-`case_ids` lists only the cases that need generated test code. Cases marked `todo`, `unimplemented`, or `deprecated` keep their specification in `cases/` but generate no code, so they are excluded from `case_ids`. Case IDs are append-only: never renumber, reuse, or reorder existing IDs, and mark a case `deprecated` instead of deleting it when its capability disappears from the source.
+An initial progress file can have empty `modules`. The Stage 4 completion gate needs at least one module, with a feature inventory in each module's draft. Each `case_ids` list contains each case requiring generated code exactly once. Cases marked `todo`, `unimplemented`, or `deprecated` keep their specification in `cases/` but generate no code, so they are excluded from `case_ids`. Case IDs are append-only: never renumber, reuse, or reorder existing IDs, and mark a case `deprecated` instead of deleting it when its capability disappears from the source.
 
 ### 4.2 `tests/.state/last_run.json`
 
@@ -98,8 +98,8 @@ Use [templates/state/last_run.json.tpl](../templates/state/last_run.json.tpl). U
   - `uncovered[]`: at most 50 entries per module, each `{ "module", "file", "symbol", "kind", "lines" }`. `kind` is `line` (a contiguous range such as `22-26`), `branch` (an arc such as `10->11`), or `block` (a Go statement-block range)
   - `uncovered_omitted`: `{ "<module>": <count> }` of uncovered entries per module beyond the 50-entry cap
   - When `status` is not `ok`, `raw`, `modules`, and `uncovered` are empty and `uncovered_omitted` is `{}`.
-- `benchmark`: execution summary (`status`: `completed | failed | error | not_run`, `command`, `exit_code`, `total`, `duration_ms`, `metrics_summary`, `report`)
-- `summary_report`: `"tests/docs/reports/all_report_latest.md"` or `null`
+- `benchmark`: execution summary (`status`: `completed | failed | error | not_run`, `command`, `exit_code`, `total`, `duration_ms`, `metrics_summary`, `report`). Key `metrics_summary` by BM ID. Each completed benchmark needs a finite nonnegative performance measurement with units in the key, e.g. `{"BM-sort-001": {"ns_per_op": 125, "bytes_per_op": 0}}`. Sample counts alone do not qualify.
+- `summary_report`: `"tests/docs/reports/all_report_latest.md"` for `all`, otherwise `null`. For a track outside scope use `not_run`, null exit code, zero result counts and no metrics.
 
 ### 4.3 `tests/.state/config.json` (Optional)
 

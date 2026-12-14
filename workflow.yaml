@@ -35,7 +35,7 @@ invariants:
     rule: "'create' may record create_status 'complete' in 'tests/.state/manifest.json' only after the read-only artifact gate 'scripts/ta-verify --target <target_root> --scope create' exits 0; on exit 4 repair only generated files (at most 3 rounds), otherwise keep 'in_progress'. After 'run' writes its reports, 'scripts/ta-verify --scope run' is reported verbatim and never changes a track status, count, exit code, or metric. Never copy the verifier into the target project, weaken a check, or rewrite a recorded hash to pass the gate."
     severity: "FATAL"
   - id: "INV_COVERAGE_HONEST_AND_PASSIVE"
-    rule: "Coverage is collected only for the unit track and only inside the same unit test run that produces the reported result; coverage itself never triggers a second test run, and coverage is never collected for benchmarks. The only exception: when wrapping the run in the coverage tool itself makes the runner crash so that no test conclusion can be obtained, re-run the plain unit command once and write the reason in the coverage 'reason'. Never install a coverage tool: when it is missing, or collection or parsing fails, run the plain unit command and record coverage as unavailable with the reason and N/A values, never 0. Coverage has no threshold and never changes a track status, count, exit code, or the INV_NO_PASS_WITHOUT_EVIDENCE verdict; report figures only as parsed by 'scripts/ta-verify --coverage'."
+    rule: "Coverage is collected only for the unit track and only inside the same unit test run that produces the reported result; coverage itself never triggers a second test run, and coverage is never collected for benchmarks. The only exception: when wrapping the run in the coverage tool itself makes the runner crash so that no test conclusion can be obtained, re-run the plain unit command once and write the reason in the coverage 'reason'. Never install a coverage tool. When missing, run the plain unit command once. On collection or parsing failure after obtaining results keep those results without a rerun. In both cases record coverage as unavailable with the reason and N/A values, never 0. Coverage has no threshold and never changes a track status, count, exit code, or the INV_NO_PASS_WITHOUT_EVIDENCE verdict; report figures only as parsed by 'scripts/ta-verify --coverage'."
     severity: "FATAL"
 
 command_router:
@@ -81,7 +81,7 @@ help_pipeline:
       name: "Render Command Usage and Directory Quick Reference"
       actions:
         - "Verify that no filesystem writes, directory creations, or backup moves are performed."
-        - "Output a concise Chinese help manual in the conversation covering: (1) skill version 'test-anything v0.1.0'; (2) command syntax ('$test-anything', '$test-anything help | --help | -h', '$test-anything create', '$test-anything run [unittest|benchmark]'); (3) strict decoupling between 'create' (4-stage full generation: drafts -> plans -> cases -> unit & benchmark) and 'run' (requires prior create); (4) target 'tests/' directory layout and 'u_'/'b_'/'all_' prefix conventions."
+        - "Output a concise Chinese help manual in the conversation covering: (1) skill version 'test-anything v0.1.0'; (2) command syntax ('$test-anything', '$test-anything help | --help | -h', '$test-anything create [--module <module>]', '$test-anything run [unittest|benchmark]'); (3) strict decoupling between 'create' (4-stage full generation: drafts -> plans -> cases -> unit & benchmark) and 'run' (requires prior create); (4) target 'tests/' directory layout and 'u_'/'b_'/'all_' prefix conventions."
       completion_condition: "Help manual is displayed in chat with zero filesystem side effects."
 
 create_pipeline:
@@ -119,7 +119,7 @@ create_pipeline:
       actions:
         - "Scan target project documentation ('docs/official/', 'docs/', root 'README.md', API specs) and any isolated legacy tests in '_test_anything_backup/original_tests/'."
         - "Cross-check module boundaries against project source directories ('src/', 'lib/', 'app/', 'cmd/', 'pkg/', etc.)."
-        - "For each identified business module (orChanged modules on incremental run), extract functional points ('FP-<module>-<NN>'), triage candidate unit test points ('u_': normal, boundary, exception) and benchmark hotspots ('b_'), and identify unimplemented/ambiguous gaps ('GAP-<module>-<NN>')."
+        - "For each in-scope module, extract functional points ('FP-<module>-<NN>'), expected outcomes and risks. Select applicable normal, boundary and exception scenarios per feature, identify benchmark hotspots, and record unresolved behavior as 'GAP-<module>-<NN>'."
         - "Write 'tests/docs/drafts/<module>_draft.md' using the 4-section draft format and single-line blockquote metadata header."
         - "On an incremental create where 'tests/.state/last_run.json' records unit.coverage.status 'ok', first verify with the manifest's recorded source hashes that the current source files are unchanged; if any differs, register no gaps for this batch and note the reason in the draft. Otherwise register uncovered[] entries as 'COV-GAP-<module>-<NN>' in the draft's '## 4. 待确认与实现差异 (Gaps)' section with '来源: coverage(<run_id>)', only for modules in 'module_scope' (a full create covers every module). Python gaps are uncovered lines or branches, Go gaps are statement blocks. Re-registering gaps of the same run_id replaces the earlier rows without allocating new numbers; a different run_id appends new numbers. Only gaps that map to an existing 'FP-' continue to Stages 2-4, with each new case noting '来源: coverage(<run_id>)'; gaps without a functional point are registered only with a note that the documentation needs the capability first. When a module was truncated by the 50-entry cap, add one aggregate COV-GAP row with the omitted count; never drop gaps silently."
 
@@ -140,6 +140,7 @@ create_pipeline:
 
         - "Write global 'tests/docs/plans/test_plan.md' defining stack, runner commands (redirecting caches/temp files to 'tests/tmp/'), module coverage table, and fixture isolation strategy."
         - "Write per-module 'tests/docs/plans/<module>_plan.md' containing the bidirectional traceability matrix ('FP-xxx' <-> 'UT-/BM-xxx' <-> source symbol <-> target test function) and module fixture/mock strategy."
+        - "Reconcile every draft feature and legacy assertion against planned unit cases or explicit gaps. Describe residual risks and why a scenario is inapplicable. Benchmark timing cannot establish functional correctness."
       completion_condition: "'tests/docs/plans/test_plan.md' and all 'tests/docs/plans/<module>_plan.md' files are written and consistent with 'drafts/'."
 
     - stage: 3
@@ -152,6 +153,7 @@ create_pipeline:
         - "templates/docs/b_cases.md.tpl"
       actions:
         - "Verify each planned case against actual source code signatures and behavior contracts."
+        - "Specify concrete inputs and independent expected outcomes, including observable side effects. For benchmarks define a correctness check outside the timed work and identify the work per operation."
         - "Mark documented features that are not yet implemented in source code as 'status: todo' (never fabricate fake passing assertions). When a capability has been removed from the source, set the existing case to 'status: deprecated': keep its specification card and summary row, stop generating its test code, and never delete or renumber it."
 
         - "Write 'tests/docs/cases/u_<module>_cases.md' with the summary table and H3 6-element specification cards for every 'UT-<module>-<NNN>'."
@@ -172,6 +174,7 @@ create_pipeline:
       actions:
         - "Generate shared test data and mocks in 'tests/fixtures/<module>_fixtures.<ext/json>' (including top-level '_meta' for JSON/YAML fixtures)."
         - "Generate executable unit tests in 'tests/unit/u_<module>_test.<ext>' and benchmarks in 'tests/benchmark/b_<module>_bench.<ext>' with top-level file metadata comments, per-function '@case' and '@feature' anchors, and Arrange-Act-Assert bodies."
+        - "Review each active case against its generated code. Check that a plausible defect would fail an assertion, control nondeterministic inputs, and keep benchmark setup outside timing unless explicitly measured."
         - "Run a lightweight syntax/compile precheck on generated test files; if test-code syntax or import errors occur, repair generated test files locally (at most 3 rounds) without touching target business source code."
         - "Update 'tests/docs/README.md' navigation index and write 'tests/.state/manifest.json' with SHA-256 hashes of sources and generated artifacts and the case_ids of every module in scope, replacing only those 'modules' entries and leaving out-of-scope entries byte-for-byte unchanged, keeping create_status 'in_progress' and completed_stage 3 until the artifact gate below passes (create default 'tests/.state/config.json' only if absent or requested)."
         - "Run the read-only artifact gate from the skill package, without copying or installing it into the target project: 'scripts/ta-verify --target <target_root> --scope create --json'. Its Exit 0 is the only evidence that allows completion."
@@ -223,7 +226,7 @@ run_pipeline:
         - "templates/state/last_run.json.tpl"
       actions:
         - "Derive each track's status from the actual exit code and parsed counts per INV_NO_PASS_WITHOUT_EVIDENCE and 'references/runner-and-reporting.md' (unit: passed|failed|error; benchmark: completed|failed|error; tracks outside scope: not_run)."
-        - "Map test function results back to 'UT-<module>-<NNN>' and 'BM-<module>-<NNN>' via '@case' anchors and manifest bindings."
+        - "Map results to UT/BM IDs via '@case' anchors. Reconcile current-scope IDs, observed instances, skips and missing results before writing any conclusion. Use only comparable measurements for benchmark deltas."
         - "If scope is 'unittest' or 'all': turn the raw coverage file into the coverage object from the skill package, without copying or installing it into the target project: 'scripts/ta-verify --coverage <raw_file> --target <target_root>'. Write the printed object verbatim into 'unit.coverage' of 'tests/.state/last_run.json'; when the tool was missing or collection or parsing failed, write status 'unavailable' with the reason and N/A values instead of numbers, and for stacks other than Python and Go write status 'not_supported'. For scope 'benchmark' write status 'not_run'."
         - "If scope is 'unittest' or 'all': overwrite 'tests/docs/reports/u_report_latest.md' in place using the 3-part unit report structure. Never write per-run report copies; the header run_id identifies the run."
         - "If scope is 'benchmark' or 'all': compare metrics against previous 'tests/.state/last_run.json' (if any), and overwrite 'tests/docs/reports/b_report_latest.md' in place using the 3-part benchmark report structure."
